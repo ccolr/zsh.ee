@@ -19,6 +19,10 @@ bantime.maxtime   = 7d
 # 避免对日志中的主机名进行 DNS 解析
 usedns = no
 
+# 让 Fail2ban 通过 UFW 添加动态封禁规则
+# deny 是静默丢弃；Fail2ban 的 UFW 动作默认是 reject
+banaction = ufw[blocktype=deny]
+banaction_allports = ufw[blocktype=deny]
 
 # SSH 防护
 [sshd]
