@@ -10,7 +10,6 @@ use_udp = true
 listen = "0.0.0.0:3443"
 remote = "<host name>:443"
 
-# 可以监听多个端口, 发送到不同远端
 # [[endpoints]]
 # listen = "0.0.0.0:4443"
 # remote = "<host name>:8443"
