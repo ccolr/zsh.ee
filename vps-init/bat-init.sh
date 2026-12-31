@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+
+require_root
+apt_install bat ca-certificates wget
+ln -sfn "$(command -v batcat)" /usr/local/bin/bat
+
+bat_config_dir="$(bat --config-dir)"
+install -d -m 0755 "${bat_config_dir}/themes"
+
+for theme in Latte Frappe Macchiato Mocha; do
+  wget -q -O "${bat_config_dir}/themes/Catppuccin ${theme}.tmTheme" \
+    "https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20${theme}.tmTheme"
+done
+
+bat cache --build
+append_managed_block "${CONFIG_DIR}/bat/bashrc.sh" "${HOME}/.bashrc" bat-theme
+
+log 'Catppuccin bat 主题和缓存已配置'

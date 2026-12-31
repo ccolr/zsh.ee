@@ -7,16 +7,16 @@
 在 VPS 上以 root 登录，直接通过绑定到 Vercel 的 `zsh.ee` 域名运行完整流程。启动后先选择线路机或落地机。
 
 ```bash
-curl -fsSL https://zsh.ee/vps-init.sh | sh -s -- 18
+curl -fsSL https://zsh.ee/vps-init.sh | sh -s -- 19
 ```
 
 如果以普通用户登录，使用 sudo 运行同一入口。
 
 ```bash
-curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 18
+curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 19
 ```
 
-去掉 `-s -- 18` 可打开模块菜单。首次运行前请准备普通用户的 SSH 公钥、WireGuard 对端公钥和 IP，并保留当前 SSH 会话用于验证新登录。已配置的机器请先备份，重复初始化会覆盖对应模板。完整流程会将 `/root/.config` 全部同步给所选普通用户，请先确认其中没有需要隔离的凭据。
+去掉 `-s -- 19` 可打开模块菜单。首次运行前请准备普通用户的 SSH 公钥、WireGuard 对端公钥和 IP，并保留当前 SSH 会话用于验证新登录。已配置的机器请先备份，重复初始化会覆盖对应模板。完整流程会将 `/root/.config` 全部同步给所选普通用户，请先确认其中没有需要隔离的凭据。
 
 Vercel 构建时自动打包。入口脚本从同一域名自动下载发布包，核对 SHA256 后解压到临时目录，通过 `/dev/tty` 读取交互输入，退出时清理临时目录。无需手动上传文件到 VPS。原入口 `https://zsh.ee/vps-init/main-init.sh` 仍然可用。
 

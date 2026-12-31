@@ -4,38 +4,42 @@
 
 ```bash
 # 在 VPS 上以 root 执行完整初始化
-curl -fsSL https://zsh.ee/vps-init.sh | sh -s -- 18
+curl -fsSL https://zsh.ee/vps-init.sh | sh -s -- 19
 
 # 以 root 打开模块菜单
 curl -fsSL https://zsh.ee/vps-init.sh | sh
 
 # 以普通用户执行完整初始化
-curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 18
+curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 19
 ```
 
 Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发布的文件。原入口 `https://zsh.ee/vps-init/main-init.sh` 仍可用。交互输入由当前终端提供，无需手动上传文件。
 
 ## 完整流程
 
-先选 `1` 线路机或 `2` 落地机。菜单最后一项 `18` 执行完整初始化。单独执行时将命令末尾的 `18` 换成对应编号。下表按完整流程的执行顺序排列。
+先选 `1` 线路机或 `2` 落地机。菜单按《VPS初始化流程》排序，跳过在本地完成的 Ghostty terminfo，剩余步骤从 1 连续编号。单独执行时将命令末尾的 `19` 换成对应编号。
 
 | 编号 | 模块 | 自动执行的操作 |
 | --- | --- | --- |
 | 1 | locale | 配置 en_US.UTF-8 和 America/Los_Angeles |
-| 12 | 用户、SSH、WireGuard | 选择或创建普通用户，修改两个账户的密码，配置公钥、wg0 和 SSH |
-| 2 | UFW | 使用 SSH 模块的端口添加对应机型的规则，处理 ICMP，验证登录后启用 |
-| 13 | Fail2ban | 根据 UFW 步骤保存的地址设置白名单，校验并启用 sshd 防护 |
-| 14 | 系统调优 | 在 99-ip-forward.conf 开启 IPv4 转发，将终端交给 tcpfit，由你选择全部选项 |
-| 5 | Realm | 安装并启用服务，端点保持注释，可自行编辑 /etc/realm/config.toml |
-| 8 | Neovim | 安装 Neovim、lazy.nvim、插件和主题 |
-| 11 | TERM_PROGRAM | 配置并校验 sudo 保留 TERM_PROGRAM |
-| 10 | fzf、bat | 安装 fzf、fd、tree、bat 和 Catppuccin 主题，配置 Bash |
-| 9 | Starship | 根据 TERM_PROGRAM 切换四套主题 |
-| 7、6、3 | sing-box、Xray、Nginx | 安装并放置机型对应的模板，保持停止且禁用自启 |
-| 4 | acme.sh | 安装 cron 和 acme.sh，显示本机公网 IPv4、IPv6，申请并安装证书 |
-| 15 | logrotate | 配置 proxy-core 和 nginx，启用定时任务，强制轮转测试需确认 |
-| 16 | 网络 | 仅通过 apt 安装 netplan.io 和 systemd-resolved |
-| 17 | 同步用户配置 | 将 root 的 .config 和终端配置同步到所选普通用户 |
+| 2 | SSH 防护 | 选择或创建普通用户，修改两个账户的密码，配置公钥、wg0 和 SSH |
+| 3 | UFW | 使用 SSH 模块的端口添加对应机型的规则，处理 ICMP，验证登录后启用 |
+| 4 | Fail2ban | 根据 UFW 步骤保存的地址设置白名单，校验并启用 sshd 防护 |
+| 5 | 系统调优 | 在 99-ip-forward.conf 开启 IPv4 转发，将终端交给 tcpfit，由你选择全部选项 |
+| 6 | Realm | 安装并启用服务，端点保持注释，可自行编辑 /etc/realm/config.toml |
+| 7 | Neovim | 安装 Neovim、lazy.nvim、插件和主题 |
+| 8 | TERM_PROGRAM | 配置并校验 sudo 保留 TERM_PROGRAM |
+| 9 | fzf | 安装 fzf、fd、tree、bat，配置 Bash 集成 |
+| 10 | bat 主题 | 安装四套 Catppuccin 主题，重建缓存并配置主题切换 |
+| 11 | Starship | 根据 TERM_PROGRAM 切换四套主题 |
+| 12 | sing-box | 安装对应机型的配置模板并配置日志权限，保持停止且禁用自启 |
+| 13 | Xray | 安装对应机型的配置模板并配置日志权限，保持停止且禁用自启 |
+| 14 | Nginx | 安装官方版本和对应机型的模板，保持停止且禁用自启 |
+| 15 | acme.sh | 安装 cron 和 acme.sh，显示本机公网 IPv4、IPv6，申请并安装证书 |
+| 16 | logrotate | 配置 proxy-core 和 nginx，启用定时任务，强制轮转测试需确认 |
+| 17 | 网络重构 | 仅通过 apt 安装 netplan.io 和 systemd-resolved |
+| 18 | 同步用户配置 | 将 root 的 .config 和终端配置同步到所选普通用户 |
+| 19 | 完整初始化 | 按上表顺序执行全部步骤，SSH 和 UFW 联动配置 |
 
 ## 登录与防火墙
 
