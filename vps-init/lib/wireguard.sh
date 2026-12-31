@@ -13,15 +13,16 @@ read_ip() {
 }
 
 read_wg_addresses() {
+  local server_name
   if [[ "$VPS_ROLE" == line ]]; then
-    read_ip peer_ip '请输入本地 Mac 的 WG IPv4' 4
-    read_ip server_ip '请输入线路机的 WG IPv4' 4
     peer_name=Mac
+    server_name=线路机
   else
-    read_ip peer_ip '请输入线路机的 WG IPv4' 4
-    read_ip server_ip '请输入落地机的 WG IPv4' 4
     peer_name=线路机
+    server_name=落地机
   fi
+  [[ -n "$peer_ip" ]] && valid_ip "$peer_ip" 4 || read_ip peer_ip "请输入 $peer_name 的 WG IPv4" 4
+  [[ -n "$server_ip" ]] && valid_ip "$server_ip" 4 || read_ip server_ip "请输入 $server_name 的 WG IPv4" 4
   [[ "$peer_ip" != "$server_ip" ]] || die '本机与对端不能使用相同的 WG IP'
 }
 
@@ -83,17 +84,28 @@ EOF
 )
 
 configure_wg() {
-  read_wg_addresses
-  if [[ ! -s /etc/wireguard/wg0.conf ]]; then
+  local config=/etc/wireguard/wg0.conf
+  peer_ip=''
+  server_ip=''
+  if [[ ! -e "$config" ]]; then
+    read_wg_addresses
     create_wg_config
-  elif confirm '/etc/wireguard/wg0.conf 已存在，是否覆盖并重启 wg0？当前 WG 连接可能中断。'; then
+  elif confirm "$config 已存在，是否覆盖并重启 wg0？当前 WG 连接可能中断。"; then
+    read_wg_addresses
     create_wg_config
     systemctl restart wg-quick@wg0
   else
-    log '保留现有 /etc/wireguard/wg0.conf'
-    chmod 0600 /etc/wireguard/wg0.conf
+    log "保留 $config"
+    chmod 0600 "$config"
   fi
   systemctl enable --now wg-quick@wg0
+  if [[ -z "$server_ip" ]]; then
+    # 多个地址时不猜测登录对端，只询问无法唯一确定的地址。
+    server_ip="$(ip -o -4 addr show dev wg0 | awk '{split($4,a,"/"); print a[1]}')"
+    peer_ip="$(wg show wg0 allowed-ips | awk '{for(i=2;i<=NF;i++) if (sub(/\/32$/, "", $i)) print $i}')"
+    read_wg_addresses
+    log "WG 本机 $server_ip，对端 $peer_ip"
+  fi
   ip -o -4 addr show dev wg0 | awk '{split($4, ip, "/"); print ip[1]}' |
     grep -Fx "$server_ip" >/dev/null || die "wg0 未配置 $server_ip，请检查 wg0.conf"
   [[ "$(wg show wg0 listen-port)" == 62820 ]] || die 'wg0 未监听 UDP 62820'

@@ -8,12 +8,15 @@ source "$SCRIPT_DIR/lib/ssh.sh"
 require_root
 require_role
 ssh_port="$(configured_port)" || die '请先运行 SSH 模块生成端口'
-[[ -s "$STATE_DIR/ufw" ]] || die '请先运行 UFW 模块'
+if [[ ! -s "$STATE_DIR/ufw" ]]; then
+  log '缺少 UFW 白名单地址，跳过 Fail2ban。请先配置 UFW。'
+  exit 0
+fi
 read -r role trusted_ip < "$STATE_DIR/ufw"
 [[ "$role" == "$VPS_ROLE" ]] || die '机型与上次 UFW 配置不符'
 valid_ip "$trusted_ip" || die 'UFW 保存的白名单 IP 无效'
-apt_install fail2ban python3-systemd
 allow_write /etc/fail2ban/jail.local || exit 0
+apt_install fail2ban python3-systemd
 sed -e "s/__SSH_PORT__/$ssh_port/" -e "s/<WG IP>/$trusted_ip/" \
   "$CONFIG_DIR/ssh/jail.local" > /etc/fail2ban/jail.local
 fail2ban-client -t

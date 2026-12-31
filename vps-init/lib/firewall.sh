@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 
+want_ufw() {
+  ! package_installed ufw || confirm '已安装 UFW，是否继续配置防火墙规则？'
+}
+
 # 仅处理 INPUT 的指定 ICMP 类型，不改动转发规则和其他控制报文。
 drop_echo() {
   local file="$1" rule="$2" pattern

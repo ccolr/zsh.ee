@@ -39,7 +39,8 @@ else
   ' || die 'nginx 候选版本不在官方源，已停止安装'
   install_stopped nginx apt_install -o Dpkg::Options::=--force-confold "nginx=$candidate"
 fi
-if [[ -f /etc/nginx/conf.d/default.conf ]] && confirm '是否禁用已有的 Nginx default.conf？'; then
+if [[ -f /etc/nginx/conf.d/default.conf && ! -e /etc/nginx/conf.d/default.conf.disabled ]] &&
+    confirm '是否禁用已有的 Nginx default.conf？'; then
   mv -n /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled
 fi
 

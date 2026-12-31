@@ -6,13 +6,13 @@ source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/users.sh"
 
 require_root
+[[ -d "$HOME/.config" ]] || die '缺少 /root/.config'
 if [[ -s "$STATE_DIR/ssh-user" ]]; then
   login_user="$(<"$STATE_DIR/ssh-user")"
   login_users | grep -Fx -- "$login_user" >/dev/null || die '上次的 SSH 用户已不存在'
 else
   select_user
 fi
-[[ -d "$HOME/.config" ]] || die '缺少 /root/.config'
 user_home="$(getent passwd "$login_user" | cut -d: -f6)"
 if ! as_user test -d "$user_home/.config" || confirm "$user_home/.config 已存在，是否同步并覆盖同名文件？"; then
   tar -C "$HOME" -cf - .config | as_user tar --no-same-owner -C "$user_home" -xf -
