@@ -35,6 +35,24 @@ reload_ssh() {
   fi
 }
 
+copy_sshd_main() (
+  # 只在写入期间解除原有的不可变属性，失败或回滚也要重新加锁。
+  if (( main_immutable )); then
+    chattr -i "$sshd_main" || exit 1
+    trap 'chattr +i "$sshd_main" || exit 1' EXIT
+  fi
+  cat "$1" > "$sshd_main"
+)
+
+write_sshd_main() {
+  until copy_sshd_main "$1"; do
+    log "无法写入 $sshd_main，尚未重载 SSH。请保留当前连接。"
+    lsattr -d "$sshd_main" 2>/dev/null || true
+    findmnt -no TARGET,VFS-OPTIONS -T "$sshd_main" 2>/dev/null || true
+    confirm '处理写入限制后重试？选 N 将回滚并退出。' || die '已取消 SSH 切换'
+  done
+}
+
 prepare_sshd_main() {
   local work="$1" settings
   # 主配置中的旧端口和单值指令交给模板管理。保留所有 AcceptEnv 行。
@@ -56,18 +74,15 @@ prepare_sshd_main() {
     { print }
   ' "$ssh_config" "$sshd_main" > "$work/main.next"
   if ! cmp -s "$sshd_main" "$work/main.next"; then
-    cp -p "$sshd_main" "$work/main.original"
-    cat "$work/main.next" > "$sshd_main"
+    write_sshd_main "$work/main.next"
     log "已注释 $sshd_main 中由 $ssh_config 接管的端口和单值指令"
   fi
 
   # 实际未加载本次端口时，只引入自己的文件，不启用目录内其他片段。
   if settings="$(sshd -T)" && ! grep -Fxq "port $ssh_port" <<< "$settings"; then
-    if [[ ! -f "$work/main.original" ]]; then
-      cp -p "$sshd_main" "$work/main.original"
-    fi
     log "在 $sshd_main 首行补入 Include $ssh_config"
-    { printf 'Include %s\n' "$ssh_config"; cat "$work/main.next"; } > "$sshd_main"
+    { printf 'Include %s\n' "$ssh_config"; cat "$work/main.next"; } > "$work/main.include"
+    write_sshd_main "$work/main.include"
   fi
 }
 
@@ -109,15 +124,24 @@ check_sshd() {
 switch_ssh() (
   tmp_dir="$(mktemp -d)"
   reload_attempted=0
+  main_immutable=0
+  if lsattr -d "$sshd_main" 2>/dev/null | grep -Eq '^[^[:space:]]*i'; then
+    main_immutable=1
+  fi
   restore_ssh() {
+    local failed=0
     log '正在恢复原来的 SSH 配置'
-    if [[ -f "$tmp_dir/main.original" ]]; then
-      cp -p "$tmp_dir/main.original" "$sshd_main"
-    fi
     if [[ -f "$tmp_dir/original" ]]; then
-      cp -p "$tmp_dir/original" "$ssh_config"
+      cmp -s "$tmp_dir/original" "$ssh_config" || cp -p "$tmp_dir/original" "$ssh_config" || failed=1
     else
-      rm -f -- "$ssh_config"
+      rm -f -- "$ssh_config" || failed=1
+    fi
+    if ! cmp -s "$tmp_dir/main.original" "$sshd_main"; then
+      copy_sshd_main "$tmp_dir/main.original" || failed=1
+    fi
+    if (( failed )); then
+      log "SSH 配置未完全恢复，备份保留在 $tmp_dir。请保留当前连接，暂勿重载 SSH。" >&2
+      return 1
     fi
     if (( reload_attempted )); then
       reload_ssh || log '恢复后重载失败，请保留当前会话并检查 sshd'
@@ -125,6 +149,8 @@ switch_ssh() (
     rm -rf -- "$tmp_dir"
   }
 
+  trap 'rm -rf -- "$tmp_dir"' EXIT
+  cp -p "$sshd_main" "$tmp_dir/main.original"
   if [[ -f "$ssh_config" ]]; then
     cp -p "$ssh_config" "$tmp_dir/original"
   fi

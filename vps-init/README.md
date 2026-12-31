@@ -53,7 +53,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 - 初次配置 wg0 时生成并显示服务端公钥，按提示输入对端公钥和地址。若要主动连接其他服务器，可以继续添加 Peer。已有 `/etc/wireguard/wg0.conf` 默认保留，确认覆盖后会重启 wg0，可能中断当前 WG 连接。保留配置时直接读取 wg0 上的本机地址和对端地址，只询问无法唯一确定的地址。
 - SSH 使用 `/etc/ssh/sshd_config.d/00-default.conf` 中的随机高位端口，首次生成后复用。脚本会注释 `/etc/ssh/sshd_config` 中的旧端口和模板接管的单值指令，包括重复行和旧别名 `ChallengeResponseAuthentication`、`KeepAlive`。若未加载目标端口，脚本会在主配置开头单独引入 `00-default.conf`，并通过 `sshd -T` 逐项核对模板。
 - `00-default.conf` 按文档启用 `AcceptEnv TERM_PROGRAM`。`/etc/ssh/sshd_config` 中的所有 `AcceptEnv` 行原样保留。
-- 脚本自动检查 SSH 配置。仅在检查失败时询问是否重试。修正报错后输入 `y` 重新检查，输入 `n` 或直接回车会恢复原 SSH 配置并退出。检查通过后，完整流程直接添加 UFW 规则、重载 SSH 并启用 UFW，无需手动确认登录。
+- 如果 `/etc/ssh/sshd_config` 原有不可变属性 `i`，脚本只在写入或回滚该文件时临时解除，写完立即恢复。写入或自动检查失败时可修正问题后输入 `y` 重试，输入 `n` 或直接回车则回滚退出。检查通过后，完整流程直接添加 UFW 规则、重载 SSH 并启用 UFW，无需手动确认登录。
 - 脚本不会重置原有 UFW 规则。请检查 `ufw status verbose` 中是否有旧的公网放行规则。单独运行 Fail2ban 使用上次 UFW 保存的机型和地址。状态文件位于 `/var/lib/vps-init/`。
 
 | 机型 | WireGuard UDP 62820 | 通过 wg0 访问 SSH | 其他新增入站规则 | Fail2ban 额外白名单 |
