@@ -6,10 +6,11 @@ output = "stdout"
 no_tcp = false
 use_udp = true
 
-[[endpoints]]
-listen = "0.0.0.0:3443"
-remote = "<host name>:443"
-
 # [[endpoints]]
-# listen = "0.0.0.0:4443"
-# remote = "<host name>:8443"
+# listen = "0.0.0.0:6900"
+# remote = "<domain>:6900"
+
+# 可以监听多个端口, 发送到不同远端
+# [[endpoints]]
+# listen = "0.0.0.0:9600"
+# remote = "1.2.3.4:9600"

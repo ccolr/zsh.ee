@@ -9,9 +9,6 @@ require_root
 require_x86_64
 apt_install ca-certificates curl tar
 
-install_config "${CONFIG_DIR}/realm/99-realm.conf" /etc/sysctl.d/99-realm.conf
-sysctl --system
-
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf -- "${tmp_dir}"' EXIT
 curl -fsSL \
@@ -23,5 +20,6 @@ install -m 0755 "${tmp_dir}/realm" /usr/local/bin/realm
 install_config "${CONFIG_DIR}/realm/config.toml" /etc/realm/config.toml
 install_config "${CONFIG_DIR}/realm/realm.service" /etc/systemd/system/realm.service
 systemctl daemon-reload
+systemctl enable --now realm
 
-log 'Realm 已安装并配置，服务未启用、未启动'
+log 'Realm 已启用，转发端点按模板保持注释'

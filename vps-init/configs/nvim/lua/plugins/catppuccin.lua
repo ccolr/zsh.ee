@@ -7,7 +7,7 @@ return {
       flavour = "mocha",
       transparent_background = true,
       show_end_of_buffer = false,
-      integrations = {
+      integration = {
         treesitter = true,
         mason = true,
         native_lsp = {

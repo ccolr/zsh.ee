@@ -2,10 +2,19 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
+source "$SCRIPT_DIR/lib/common.sh"
+source "$SCRIPT_DIR/lib/ssh.sh"
+source "$SCRIPT_DIR/lib/wireguard.sh"
+source "$SCRIPT_DIR/lib/firewall.sh"
 
 require_root
-apt_install ufw
-
-log 'ufw 已安装，未启用、未配置规则'
+require_role
+ssh_port="$(configured_port)" || die '请先运行 SSH 模块生成端口'
+apt_install iproute2 python3 wireguard ufw
+configure_wg
+prepare_ufw
+if [[ -s "$STATE_DIR/ssh-user" ]]; then
+  login_user="$(<"$STATE_DIR/ssh-user")"
+fi
+verify_login
+enable_ufw

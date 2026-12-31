@@ -2,23 +2,26 @@
 set -eu
 
 DEFAULT_BASE_URL="https://zsh.ee/vps-init"
+ARCHIVE_SHA256=""
 BASE_URL="${VPS_INIT_BASE_URL:-${DEFAULT_BASE_URL}}"
 
 script_dir=""
-if [ -f "$0" ]; then
+if [ -z "$ARCHIVE_SHA256" ] && [ -f "$0" ]; then
   script_dir=$(CDPATH= cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 fi
 if [ -n "${script_dir}" ] && [ -f "${script_dir}/runner-init.sh" ]; then
   exec bash "${script_dir}/runner-init.sh" "$@"
 fi
 
-if ! command -v curl >/dev/null 2>&1; then
-  printf '缺少 curl，无法下载 VPS 初始化包。\n' >&2
-  exit 1
-fi
+for tool in bash curl tar gzip sha256sum; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    printf '缺少 %s，无法启动 VPS 初始化。\n' "$tool" >&2
+    exit 1
+  fi
+done
 
-if ! command -v tar >/dev/null 2>&1; then
-  printf '缺少 tar，无法解压 VPS 初始化包。\n' >&2
+if ! (: </dev/tty) 2>/dev/null; then
+  printf '需要交互终端，请在 VPS 的 SSH 会话中运行。\n' >&2
   exit 1
 fi
 
@@ -28,10 +31,17 @@ cleanup() {
     rm -rf -- "${tmp_dir}"
   fi
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 archive="${tmp_dir}/vps-init.tar.gz"
-curl -fsSL "${BASE_URL%/}/vps-init.tar.gz" -o "${archive}"
+curl -fsSL --retry 2 --connect-timeout 15 "${BASE_URL%/}/vps-init.tar.gz" -o "${archive}"
+if [ -n "$ARCHIVE_SHA256" ]; then
+  if ! printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | sha256sum -c - >/dev/null; then
+    printf '入口脚本和发布包的 SHA256 校验不一致，请重新运行域名命令。\n' >&2
+    exit 1
+  fi
+fi
 tar -xzf "${archive}" -C "${tmp_dir}"
 
 runner="${tmp_dir}/vps-init/runner-init.sh"
@@ -40,10 +50,4 @@ if [ ! -f "${runner}" ]; then
   exit 1
 fi
 
-status=0
-if [ -r /dev/tty ] && (: </dev/tty) 2>/dev/null; then
-  bash "${runner}" "$@" </dev/tty || status=$?
-else
-  bash "${runner}" "$@" || status=$?
-fi
-exit "${status}"
+bash "${runner}" "$@" </dev/tty

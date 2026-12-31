@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 require_root
-apt_install bat ca-certificates curl fd-find git tree wget
+apt_install bat ca-certificates curl fd-find git tree wget tmux
 
 ln -sfn "$(command -v fdfind)" /usr/local/bin/fd
 ln -sfn "$(command -v batcat)" /usr/local/bin/bat
@@ -20,14 +20,7 @@ for theme in Latte Frappe Macchiato Mocha; do
 done
 
 bat cache --build
-append_managed_block /dev/stdin "${HOME}/.bashrc" bat-theme <<'EOF'
-# bat
-if [[ "${TERM_PROGRAM:-}" == "ghostty" ]]; then
-  export BAT_THEME="Catppuccin Mocha"
-else
-  export BAT_THEME="GitHub"
-fi
-EOF
+append_managed_block "${CONFIG_DIR}/bat/bashrc.sh" "${HOME}/.bashrc" bat-theme
 
 if [[ -d "${HOME}/.fzf/.git" ]]; then
   git -C "${HOME}/.fzf" pull --ff-only
@@ -35,6 +28,9 @@ else
   git clone --depth 1 https://github.com/junegunn/fzf.git "${HOME}/.fzf"
 fi
 "${HOME}/.fzf/install" --bin
+for tool in fzf fzf-tmux fzf-preview.sh; do
+  install -m 0755 "${HOME}/.fzf/bin/$tool" "/usr/local/bin/$tool"
+done
 
 append_managed_block "${CONFIG_DIR}/fzf/bashrc.sh" "${HOME}/.bashrc" fzf
 append_managed_block "${CONFIG_DIR}/fzf/profile.sh" "${HOME}/.profile" fzf

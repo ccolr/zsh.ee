@@ -10,6 +10,4 @@ apt_install sudo
 
 install_config "${CONFIG_DIR}/env/term-program.sudoers" /etc/sudoers.d/term-program 0440
 visudo -cf /etc/sudoers.d/term-program
-append_managed_block "${CONFIG_DIR}/env/bashrc.sh" "${HOME}/.bashrc" term-program
-
-log 'TERM_PROGRAM 的 sudo 与 su 传递配置已完成'
+log 'sudo 已配置为保留 TERM_PROGRAM'

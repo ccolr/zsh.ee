@@ -3,7 +3,7 @@
 [DEFAULT]
 # 永远不封禁本机
 # 如需加入办公网固定 IP，可追加：203.0.113.10 192.168.1.0/24
-ignoreip = 127.0.0.1/8 ::1 47.180.25.62/32 68.68.248.70/32 186.241.86.42/32 38.14.195.148/32
+ignoreip = 127.0.0.1/8 ::1 <WG IP>
 ignoreself = true
 
 # 10 分钟内失败 5 次，初次封禁 1 小时
@@ -20,7 +20,8 @@ bantime.maxtime   = 7d
 usedns = no
 
 # 让 Fail2ban 通过 UFW 添加动态封禁规则
-# deny 是静默丢弃；Fail2ban 的 UFW 动作默认是 reject
+# Fail2ban 的 UFW 动作默认是 reject
+# 这里采用静默丢弃 deny
 banaction = ufw[blocktype=deny]
 banaction_allports = ufw[blocktype=deny]
 

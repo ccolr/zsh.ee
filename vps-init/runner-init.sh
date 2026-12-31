@@ -2,78 +2,57 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/lib/common.sh"
 
+# 保留原有菜单编号。完整执行时 SSH 和 UFW 一起切换，避免中断远程连接。
 MODULES=(
-  locale-init.sh
-  ufw-init.sh
-  nginx-init.sh
-  certificate-init.sh
-  realm-init.sh
-  xray-init.sh
-  sing-box-init.sh
-  nvim-init.sh
-  starship-init.sh
-  fzf-init.sh
-  env-init.sh
-  ssh-init.sh
+  '' locale ufw nginx certificate realm xray sing-box nvim starship fzf env ssh
+  all fail2ban tuning logrotate network sync-user
 )
-
-show_menu() {
-  cat <<'EOF'
-VPS 初始化菜单
-
-  1) locale
-  2) ufw
-  3) nginx
-  4) certificate / acme.sh
-  5) realm
-  6) xray
-  7) sing-box
-  8) nvim / lazy.nvim
-  9) starship
- 10) fzf
- 11) TERM_PROGRAM 环境传递
- 12) SSH
- 13) 执行全部
-EOF
-}
 
 run_module() {
   local module="$1"
-  printf '\n==> %s\n' "${module%.sh}"
-  bash "${SCRIPT_DIR}/${module}"
+  shift
+  log "$module"
+  bash "$SCRIPT_DIR/$module-init.sh" "$@"
 }
 
 run_all() {
-  if [[ "${EUID}" -ne 0 ]]; then
-    printf '执行全部模块需要 root 权限。\n' >&2
-    exit 1
-  fi
-
+  require_x86_64
   apt-get update
   export VPS_INIT_APT_UPDATED=1
-
+  run_module locale
+  run_module ssh --with-ufw
   local module
-  for module in "${MODULES[@]}"; do
-    run_module "${module}"
+  for module in fail2ban tuning realm nvim env fzf starship sing-box xray nginx \
+                certificate logrotate network sync-user; do
+    run_module "$module"
   done
 }
 
-show_menu
+require_root
+choose_role
 choice="${1:-}"
-if [[ -z "${choice}" ]]; then
-  read -r -p '请输入编号: ' choice
+if [[ -z "$choice" ]]; then
+  cat <<'EOF'
+VPS 初始化菜单
+
+  1) locale 与时区           2) WireGuard 与 UFW
+  3) Nginx                   4) acme.sh 与证书
+  5) Realm                   6) Xray
+  7) sing-box                8) Neovim
+  9) Starship               10) fzf 与 bat
+ 11) TERM_PROGRAM           12) 用户、SSH 与 WireGuard
+ 13) 按流程执行全部
+ 14) Fail2ban               15) IP 转发与 tcpfit
+ 16) logrotate              17) 安装 netplan.io 和 systemd-resolved
+ 18) 同步普通用户配置
+EOF
+  read -r -p '请输入编号 > ' choice
 fi
 
-case "${choice}" in
-  1|2|3|4|5|6|7|8|9|10|11|12)
-    run_module "${MODULES[$((choice - 1))]}"
-    ;;
-  13)
-    run_all
-    ;;
-  *)
-    printf '无效编号: %s\n' "${choice}" >&2
-    exit 1
-    ;;
+case "$choice" in
+  13) run_all ;;
+  [1-9]|1[0-8]) run_module "${MODULES[choice]}" ;;
+  *) die "无效编号 $choice" ;;
 esac

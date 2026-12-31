@@ -2,9 +2,55 @@
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="${PROJECT_DIR}/configs"
+STATE_DIR=/var/lib/vps-init
 
 log() {
   printf '==> %s\n' "$*"
+}
+
+die() {
+  printf '错误：%s\n' "$*" >&2
+  exit 1
+}
+
+confirm() {
+  local reply
+  read -r -p "$1 [y/N] " reply || die '输入中断'
+  [[ "$reply" == [yY] || "$reply" == yes ]]
+}
+
+choose_role() {
+  local answer
+  while true; do
+    read -r -p '请选择 VPS 类型 [1] 线路机 [2] 落地机 > ' answer || die '需要交互终端'
+    case "$answer" in
+      1|线路机) export VPS_ROLE=line; return ;;
+      2|落地机) export VPS_ROLE=exit; return ;;
+      *) printf '请输入 1 或 2。\n' >&2 ;;
+    esac
+  done
+}
+
+require_role() {
+  case "${VPS_ROLE:-}" in
+    line|exit) ;;
+    *) choose_role ;;
+  esac
+}
+
+valid_ip() {
+  python3 - "$1" "${2:-}" <<'PY'
+import ipaddress
+import sys
+
+address, version = sys.argv[1:]
+try:
+    ip = ipaddress.ip_address(address)
+except ValueError:
+    sys.exit(1)
+if "%" in address or (version and str(ip.version) != version):
+    sys.exit(1)
+PY
 }
 
 require_root() {
@@ -12,6 +58,9 @@ require_root() {
     printf '此模块需要 root 权限。\n' >&2
     exit 1
   fi
+  export HOME=/root
+  export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
+  unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
 }
 
 require_apt() {
@@ -32,6 +81,7 @@ apt_install() {
   require_apt
   if [[ "${VPS_INIT_APT_UPDATED:-0}" != "1" ]]; then
     apt-get update
+    VPS_INIT_APT_UPDATED=1
   fi
   DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
 }
@@ -52,12 +102,15 @@ append_managed_block() {
   local end_marker="# <<< vps-init: ${block_name} <<<"
 
   touch "${target_file}"
-  if grep -Fqx "${start_marker}" "${target_file}"; then
-    sed -i "\|^${start_marker}$|,\|^${end_marker}$|d" "${target_file}"
+  if grep -Fqx "$start_marker" "$target_file"; then
+    grep -Fqx "$end_marker" "$target_file" || die "$target_file 中存在未闭合的 $block_name 配置块"
+    sed -i "\\|^${start_marker}$|,\\|^${end_marker}$|d" "${target_file}"
   fi
-
   {
-    printf '\n%s\n' "${start_marker}"
+    if [[ -s "$target_file" && -n "$(tail -c 1 "$target_file")" ]]; then
+      printf '\n'
+    fi
+    printf '%s\n' "${start_marker}"
     cat "${source_file}"
     printf '%s\n' "${end_marker}"
   } >> "${target_file}"

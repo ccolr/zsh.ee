@@ -14,4 +14,3 @@ disabled = true
 
 [python]
 python_binary = ["python3", "python"]
-

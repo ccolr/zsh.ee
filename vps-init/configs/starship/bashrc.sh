@@ -1,4 +1,3 @@
-# starship
 if [[ "${TERM_PROGRAM:-}" == "Apple_Terminal" ]]; then
     export STARSHIP_CONFIG=~/.config/starship/apple.toml
 elif [[ "${TERM_PROGRAM:-}" == "ghostty" ]]; then
@@ -8,4 +7,5 @@ elif [[ "${TERM_PROGRAM:-}" == "vscode" ]]; then
 else
     export STARSHIP_CONFIG=~/.config/starship/default.toml
 fi
+
 eval "$(starship init bash)"

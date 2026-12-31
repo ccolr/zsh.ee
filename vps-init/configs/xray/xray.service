@@ -1,0 +1,17 @@
+[Unit]
+Description=Xray
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=xray
+Group=xray
+Environment=XRAY_LOCATION_ASSET=/usr/local/share/xray
+ExecStart=/usr/local/bin/xray run -config /usr/local/etc/xray/config.json
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=1000000
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

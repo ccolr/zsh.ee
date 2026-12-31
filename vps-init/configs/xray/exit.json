@@ -1,0 +1,176 @@
+{
+    "log": {
+        "access": "/var/log/xray/access.log",
+        "error": "/var/log/xray/error.log",
+        "loglevel": "info",
+        "dnsLog": false,
+        "maskAddress": "quarter"
+    },
+    "dns": {
+        "hosts": {
+            "eva.eva.cm": "75.31.25.246",
+            "she.eva.cm": "68.68.248.70",
+            "cat.eva.cm": "186.241.86.42",
+            "ani.eva.cm": "82.108.155.40",
+            "star.eva.cm": "23.236.72.44",
+            "edge.eva.cm": "80.47.64.106",
+            "blossom.eva.cm": "208.76.154.157"
+        },
+        "servers": [
+            "https+local://1.1.1.1/dns-query",
+            "https+local://8.8.8.8/dns-query",
+            "tcp+local://1.1.1.1",
+            "tcp+local://8.8.8.8",
+            "localhost"
+        ],
+        "queryStrategy": "UseSystem",
+        "disableCache": false,
+        "serveStale": true,
+        "serveExpiredTTL": 172800,
+        "disableFallback": false,
+        "enableParallelQuery": false,
+        "useSystemHosts": false
+    },
+    "inbounds": [
+        {
+            "listen": "127.0.0.1",
+            "port": 4433,
+            "protocol": "vless",
+            "settings": {
+                "users": [
+                    {
+                        "id": "",
+                        "level": 0,
+                        "email": "",
+                        "flow": "xtls-rprx-vision"
+                    },
+                    {
+                        "id": "",
+                        "level": 0,
+                        "email": "",
+                        "flow": "xtls-rprx-vision"
+                    },
+                    {
+                        "id": "",
+                        "level": 0,
+                        "email": "",
+                        "flow": "xtls-rprx-vision"
+                    }
+                ],
+                "flow": "",
+                "decryption": ""
+            },
+            "streamSettings": {
+                "method": "raw",
+                "security": "tls",
+                "tlsSettings": {
+                    "serverName": "",
+                    "rejectUnknownSni": true,
+                    "certificates": [
+                        {
+                            "certificateFile": "/etc/nginx/ssl/<server_name>/fullchain.pem",
+                            "keyFile": "/etc/nginx/ssl/<server_name>/key.pem"
+                        }
+                    ],
+                    "fingerprint": "chrome"
+                },
+                "sockopt": {
+                    "tcpFastOpen": true
+                }
+            },
+            "sniffing": {
+                "enabled": true,
+                "destOverride": [
+                    "http",
+                    "tls",
+                    "quic"
+                ],
+                "metadataOnly": false,
+                "domainsExcluded": [
+                    "courier.push.apple.com",
+                    "Mijia Cloud",
+                    "dlg.io.mi.com"
+                ],
+                "routeOnly": true
+            },
+                "tag": ""
+        }
+    ],
+    "outbounds": [
+        {
+            "protocol": "freedom",
+            "settings": {
+                "userLevel": 0,
+                "finalRules": [
+                    {
+                        "action": "block",
+                        "network": "udp",
+                        "port": "443",
+                        "delay": "30-90"
+                    }
+                ]
+            },
+            "streamSettings": {
+                "sockopt": {
+                    "tcpFastOpen": true,
+                    "domainStrategy": "UseIP"
+                }
+            },
+            "tag": "direct"
+        },
+        {
+            "protocol": "blackhole",
+            "tag": "block"
+        }
+    ],
+    "routing": {
+        "domainStrategy": "AsIs",
+        "rules": [
+            {
+                "ip": [
+                    "geoip:private"
+                ],
+                "outboundTag": "block"
+            },
+            {
+                "network": "tcp",
+                "port": "25,465,587,2525",
+                "outboundTag": "block"
+            },
+            {
+                "inboundTag": [
+                    ""
+                ],
+                "user": [
+                    ",
+                    "",
+                    ""
+                ],
+                "outboundTag": "direct"
+            },
+            {
+                "network": "tcp,udp",
+                "outboundTag": "block"
+            }
+        ]
+    },
+    "policy": {
+        "levels": {
+            "0": {
+                "handshake": 60,
+                "connIdle": 300,
+                "uplinkOnly": 0,
+                "downlinkOnly": 0,
+                "statsUserUplink": false,
+                "statsUserDownlink": false,
+                "statsUserOnline": false
+            }
+        },
+        "system": {
+            "statsInboundUplink": false,
+            "statsInboundDownlink": false,
+            "statsOutboundUplink": false,
+            "statsOutboundDownlink": false
+        }
+    }
+}

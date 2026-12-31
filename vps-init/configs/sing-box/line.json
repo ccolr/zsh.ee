@@ -1,0 +1,216 @@
+{
+    "log": {
+        "disabled": false,
+        "level": "info",
+        "output": "/var/log/sing-box/sing-box.log",
+        "timestamp": true
+    },
+    "http_clients": [
+        {
+            "tag": "default-client",
+            "detour": "direct-out"
+        }
+    ],
+    "dns": {
+        "servers": [
+            {
+                "type": "hosts",
+                "predefined": {
+                    "cco.cco.moe": "75.31.25.246",
+                    "she.cco.moe": "68.68.248.70",
+                    "cat.cco.moe": "186.241.86.42",
+                    "ani.cco.moe": "82.108.155.40",
+                    "star.cco.moe": "23.236.72.44",
+                    "edge.cco.moe": "80.47.64.106",
+                    "blossom.cco.moe": "208.76.154.157"
+                },
+                "tag": "local-hosts"
+            },
+            {
+                "type": "https",
+                "server": "1.1.1.1",
+                "server_port": 443,
+                "path": "/dns-query",
+                "tls": {
+                    "enabled": true,
+                    "insecure": false
+                },
+                "detour": "direct-out",
+                "tag": "cloudflare-dns"
+            },
+            {
+                "type": "https",
+                "server": "8.8.8.8",
+                "server_port": 443,
+                "path": "/dns-query",
+                "tls": {
+                    "enabled": true,
+                    "insecure": false
+                },
+                "detour": "direct-out",
+                "tag": "google-dns"
+            },
+            {
+                "type": "local",
+                "tag": "local-dns"
+            }
+        ],
+        "rules": [
+          {
+            "action": "evaluate",
+            "server": "cloudflare-dns",
+            "timeout": "2s"
+          },
+          {
+            "type": "logical",
+            "mode": "or",
+            "rules": [
+              {
+                "match_response": true,
+                "response_rcode": "NOERROR"
+              },
+              {
+                "match_response": true,
+                "response_rcode": "NXDOMAIN"
+              }
+            ],
+            "action": "respond"
+          },
+          {
+            "action": "evaluate",
+            "server": "google-dns",
+            "timeout": "2s"
+          },
+          {
+            "type": "logical",
+            "mode": "or",
+            "rules": [
+              {
+                "match_response": true,
+                "response_rcode": "NOERROR"
+              },
+              {
+                "match_response": true,
+                "response_rcode": "NXDOMAIN"
+              }
+            ],
+            "action": "respond"
+          }
+        ],
+        "disable_cache": false,
+        "optimistic": {
+            "enabled": true,
+            "timeout": "2d"
+        },
+        "final": "local-dns"
+    },
+    "inbounds": [
+        {
+            "type": "anytls",
+            "listen": "127.0.0.1",
+            "listen_port": 4443,
+            "users": [
+                {
+                    "name": "",
+                    "password": ""
+                },
+                {
+                    "name": "",
+                    "password": ""
+                }
+            ],
+            "tls": {
+                "enabled": true,
+                "server_name": "",
+                "certificate_path": "/etc/nginx/ssl/<server_name>/fullchain.pem",
+                "key_path": "/etc/nginx/ssl/<server_name>/key.pem"
+            },
+            "tcp_fast_open": true,
+            "tag": ""
+        }
+    ],
+    "outbounds": [
+        {
+            "type": "direct",
+            "tcp_fast_open": true,
+            "domain_resolver": "cloudflare-dns",
+            "tag": "direct-out"
+        },
+        {
+            "type": "anytls",
+            "server": "",
+            "server_port": 8443,
+            "password": "",
+            "tls": {
+                "enabled": true,
+                "server_name": "",
+                "insecure": false,
+                "certificate_public_key_sha256": [
+                    ""
+                ]
+            },
+            "domain_resolver": "local-hosts",
+            "tag": ""
+        },
+        {
+            "type": "block",
+            "tag": "block"
+        }
+    ],
+    "route": {
+        "default_http_client": "default-client",
+        "default_domain_resolver": "local-dns",
+        "rules": [
+            {
+                "action": "sniff"
+            },
+            {
+                "type": "logical",
+                "mode": "or",
+                "rules": [
+                    {
+                        "ip_is_private": true
+                    },
+                    {
+                        "port": [
+                            25,
+                            465,
+                            587,
+                            2525
+                        ]
+                    },
+                    {
+                        "network": "udp",
+                        "port": 443
+                    }
+                ],
+                "action": "reject",
+                "method": "default",
+                "no_drop": false
+            },
+            {
+                "inbound": "",
+                "auth_user": [
+                    ""
+                ],
+                "action": "route",
+                "outbound": "direct-out"
+            },
+            {
+                "inbound": "",
+                "auth_user": [
+                    ""
+                ],
+                "action": "route",
+                "outbound": ""
+            }
+        ],
+        "final": "block"
+    },
+    "experimental": {
+        "cache_file": {
+            "enabled": true,
+            "store_dns": true
+        }
+    }
+}
