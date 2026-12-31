@@ -14,8 +14,4 @@ want_ufw || exit 0
 apt_install iproute2 python3 wireguard ufw
 configure_wg
 prepare_ufw
-if [[ -s "$STATE_DIR/ssh-user" ]]; then
-  login_user="$(<"$STATE_DIR/ssh-user")"
-fi
-verify_login
 enable_ufw

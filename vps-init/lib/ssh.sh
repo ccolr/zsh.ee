@@ -27,12 +27,6 @@ generate_port() {
   done
 }
 
-verify_login() {
-  log "请保留当前连接，另开终端从 $peer_ip 验证公钥登录"
-  log "ssh -o PasswordAuthentication=no -p $ssh_port ${login_user:-普通用户}@$server_ip"
-  confirm '确认已通过 WireGuard 成功登录？' || die '未确认登录，停止切换'
-}
-
 reload_ssh() {
   if systemctl is-active --quiet ssh.socket; then
     systemctl daemon-reload && systemctl restart ssh.socket
@@ -139,15 +133,14 @@ switch_ssh() (
   install -D -m 0644 "$tmp_dir/new" "$ssh_config"
   prepare_sshd_main "$tmp_dir"
   until check_sshd; do
-    log '尚未重载 SSH。请保留当前会话，在另一窗口检查并修正冲突。'
-    confirm '现在重新校验？选 N 将恢复原 SSH 配置并退出。' || die '已取消 SSH 切换'
+    log 'SSH 配置检查失败，尚未重载 SSH。请保留当前会话，修正报错后重试。'
+    confirm '是否重新检查？选 N 将恢复原 SSH 配置并退出。' || die '已取消 SSH 切换'
   done
   if [[ "${1:-}" == --with-ufw ]]; then
     prepare_ufw
   fi
   reload_attempted=1
   reload_ssh
-  verify_login
   trap - EXIT
   rm -rf -- "$tmp_dir"
   if [[ "${1:-}" == --with-ufw ]]; then

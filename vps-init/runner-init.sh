@@ -51,7 +51,7 @@ run_all() {
   local entry module
   for entry in "${MODULES[@]}"; do
     module="${entry%% *}"
-    # SSH 切换时一并准备 UFW 规则并验证登录，避免再次配置 wg0。
+    # SSH 切换时一并准备 UFW 规则，避免再次配置 wg0。
     case "$module" in
       ssh) run_module ssh --with-ufw ;;
       ufw) continue ;;
