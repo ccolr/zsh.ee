@@ -75,3 +75,7 @@ elif [[ "$choice" =~ ^[1-9][0-9]?$ ]] && (( choice < all_choice )); then
 else
   die "无效编号 $choice"
 fi
+
+source "$SCRIPT_DIR/lib/ssh.sh"
+source "$SCRIPT_DIR/lib/local-reminders.sh"
+show_local_reminders
