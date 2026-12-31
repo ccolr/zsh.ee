@@ -12,6 +12,9 @@ source "$SCRIPT_DIR/lib/firewall.sh"
 require_root
 require_role
 command -v sshd >/dev/null || die '请先安装并启动 openssh-server'
+if [[ -d /etc/ssh/sshd_config.d ]]; then
+  find /etc/ssh/sshd_config.d -mindepth 1 -maxdepth 1 ! -name '00-default.conf' \( -type f -o -type l \) -delete
+fi
 sshd -t
 if ! allow_write "$ssh_config"; then
   [[ "${1:-}" == --with-ufw ]] || exit 0
