@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+sshd_main=/etc/ssh/sshd_config
 ssh_config=/etc/ssh/sshd_config.d/00-default.conf
 
 valid_ssh_port() {
@@ -40,28 +41,93 @@ reload_ssh() {
   fi
 }
 
+prepare_sshd_main() {
+  local work="$1" settings
+  # 主配置中的旧端口和单值指令交给模板管理。保留所有 AcceptEnv 行。
+  awk '
+    function keyword(line) {
+      sub(/^[[:space:]]+/, "", line)
+      sub(/[[:space:]=].*$/, "", line)
+      line=tolower(line)
+      if (line=="challengeresponseauthentication") return "kbdinteractiveauthentication"
+      if (line=="keepalive") return "tcpkeepalive"
+      return line
+    }
+    NR==FNR {
+      key=keyword($0)
+      if (key!="" && key !~ /^#/ && key!="acceptenv") managed[key]=1
+      next
+    }
+    keyword($0) in managed { $0="# " $0 }
+    { print }
+  ' "$ssh_config" "$sshd_main" > "$work/main.next"
+  if ! cmp -s "$sshd_main" "$work/main.next"; then
+    cp -p "$sshd_main" "$work/main.original"
+    cat "$work/main.next" > "$sshd_main"
+    log "已注释 $sshd_main 中由 $ssh_config 接管的端口和单值指令"
+  fi
+
+  # 实际未加载本次端口时，只引入自己的文件，不启用目录内其他片段。
+  if settings="$(sshd -T)" && ! grep -Fxq "port $ssh_port" <<< "$settings"; then
+    if [[ ! -f "$work/main.original" ]]; then
+      cp -p "$sshd_main" "$work/main.original"
+    fi
+    log "在 $sshd_main 首行补入 Include $ssh_config"
+    { printf 'Include %s\n' "$ssh_config"; cat "$work/main.next"; } > "$sshd_main"
+  fi
+}
+
 check_sshd() {
-  local settings option
-  sshd -t
-  settings="$(sshd -T)"
-  [[ "$(awk '$1=="port" {print $2}' <<< "$settings")" == "$ssh_port" ]] ||
-    die 'sshd 的实际端口不匹配，请检查主配置的 Port、Include 及其他配置片段。'
-  for option in 'permitrootlogin no' 'pubkeyauthentication yes' \
-                'passwordauthentication no' 'kbdinteractiveauthentication no'; do
-    grep -Fxq "$option" <<< "$settings" || die "sshd 未应用 $option，请检查主配置。"
-  done
+  local settings ports listeners
+  sshd -t || return 1
+  settings="$(sshd -T)" || return 1
+  ports="$(awk '$1=="port" && !seen[$2]++ {print $2}' <<< "$settings")"
+  listeners="$(awk '$1=="listenaddress" {print $2}' <<< "$settings")"
+  if [[ "$ports" != "$ssh_port" ]] ||
+      { [[ -n "$listeners" ]] && grep -Evq ":$ssh_port$" <<< "$listeners"; }; then
+    printf 'SSH 端口冲突。预期 %s，sshd -T 返回 %s，监听地址 %s\n' \
+      "$ssh_port" "${ports//$'\n'/, }" "${listeners//$'\n'/, }" >&2
+    # 只显示端口相关的文件名、行号和指令，不输出其余调试信息。
+    sshd -T -ddd 2>&1 >/dev/null | awk '
+      tolower($0) ~ /:[0-9]+ setting (port|listenaddress)[ =]/ {
+        sub(/^debug[0-9]+: /, ""); print
+      }
+    ' >&2
+    return 1
+  fi
+  # Port 和监听地址已单独检查。其余指令逐项对照模板，保留 TERM_PROGRAM 的大小写。
+  awk '
+    NR==FNR { active[tolower($1), $2]=1; next }
+    /^[[:space:]]*(#|$)/ { next }
+    {
+      sub(/^[[:space:]]+/, "")
+      sub(/[[:space:]]*=[[:space:]]*/, " ")
+      key=tolower($1)
+      if (key!="port" && !((key, $2) in active)) {
+        printf "sshd 未应用 %s %s，请检查其他配置片段和 Include 顺序。\n", $1, $2
+        failed=1
+      }
+    }
+    END { exit failed }
+  ' - "$CONFIG_DIR/ssh/00-default.conf" <<< "$settings" >&2
 }
 
 switch_ssh() (
   tmp_dir="$(mktemp -d)"
+  reload_attempted=0
   restore_ssh() {
     log '正在恢复原来的 SSH 配置'
+    if [[ -f "$tmp_dir/main.original" ]]; then
+      cp -p "$tmp_dir/main.original" "$sshd_main"
+    fi
     if [[ -f "$tmp_dir/original" ]]; then
       cp -p "$tmp_dir/original" "$ssh_config"
     else
       rm -f -- "$ssh_config"
     fi
-    reload_ssh || log '恢复后重载失败，请保留当前会话并检查 sshd'
+    if (( reload_attempted )); then
+      reload_ssh || log '恢复后重载失败，请保留当前会话并检查 sshd'
+    fi
     rm -rf -- "$tmp_dir"
   }
 
@@ -70,10 +136,21 @@ switch_ssh() (
   fi
   trap restore_ssh EXIT
   sed "s/__SSH_PORT__/$ssh_port/" "$CONFIG_DIR/ssh/00-default.conf" > "$tmp_dir/new"
-  install_config "$tmp_dir/new" "$ssh_config"
-  check_sshd
+  install -D -m 0644 "$tmp_dir/new" "$ssh_config"
+  prepare_sshd_main "$tmp_dir"
+  until check_sshd; do
+    log '尚未重载 SSH。请保留当前会话，在另一窗口检查并修正冲突。'
+    confirm '现在重新校验？选 N 将恢复原 SSH 配置并退出。' || die '已取消 SSH 切换'
+  done
+  if [[ "${1:-}" == --with-ufw ]]; then
+    prepare_ufw
+  fi
+  reload_attempted=1
   reload_ssh
   verify_login
   trap - EXIT
   rm -rf -- "$tmp_dir"
+  if [[ "${1:-}" == --with-ufw ]]; then
+    enable_ufw
+  fi
 )

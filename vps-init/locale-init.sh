@@ -12,7 +12,7 @@ if ! locale -a | grep -ix 'en_US.utf8' >/dev/null; then
   grep -qx 'en_US.UTF-8 UTF-8' /etc/locale.gen || echo 'en_US.UTF-8 UTF-8' >> /etc/locale.gen
   locale-gen
 fi
-update-locale LANG=en_US.UTF-8
-timedatectl set-timezone America/Los_Angeles
+grep -Eqs '^LANG="?en_US\.UTF-8"?$' /etc/default/locale /etc/locale.conf || update-locale LANG=en_US.UTF-8
+[[ "$(timedatectl show -p Timezone --value)" == America/Los_Angeles ]] || timedatectl set-timezone America/Los_Angeles
 timedatectl
 date

@@ -1,6 +1,6 @@
 # VPS 初始化
 
-适用于 x86_64、apt、systemd 和 OpenSSH，主要面向 Debian 12 和 13。保留当前 SSH 会话，在另一个窗口测试新的登录方式。重复执行会覆盖同名配置文件，建议先备份。
+适用于 x86_64、apt、systemd 和 OpenSSH，主要面向 Debian 12 和 13。保留当前 SSH 会话，在另一个窗口测试新的登录方式。建议先备份已有配置。
 
 ```bash
 # 在 VPS 上以 root 执行完整初始化
@@ -15,6 +15,8 @@ curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 19
 
 Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发布的文件。原入口 `https://zsh.ee/vps-init/main-init.sh` 仍可用。交互输入由当前终端提供，无需手动上传文件。
 
+再次执行时，已安装的软件包和程序跳过安装。同名配置文件和已有的终端配置块会询问是否覆盖。两个账号的密码分别询问是否修改。输入 y 确认，直接回车保留原设置。
+
 ## 完整流程
 
 先选 `1` 线路机或 `2` 落地机。菜单按《VPS初始化流程》排序，跳过在本地完成的 Ghostty terminfo，剩余步骤从 1 连续编号。单独执行时将命令末尾的 `19` 换成对应编号。
@@ -22,7 +24,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | 编号 | 模块 | 自动执行的操作 |
 | --- | --- | --- |
 | 1 | locale | 配置 en_US.UTF-8 和 America/Los_Angeles |
-| 2 | SSH 防护 | 选择或创建普通用户，修改两个账户的密码，配置公钥、wg0 和 SSH |
+| 2 | SSH 防护 | 选择或创建普通用户，分别询问是否修改两个账户的密码，配置公钥、wg0 和 SSH |
 | 3 | UFW | 使用 SSH 模块的端口添加对应机型的规则，处理 ICMP，验证登录后启用 |
 | 4 | Fail2ban | 根据 UFW 步骤保存的地址设置白名单，校验并启用 sshd 防护 |
 | 5 | 系统调优 | 在 99-ip-forward.conf 开启 IPv4 转发，将终端交给 tcpfit，由你选择全部选项 |
@@ -45,10 +47,13 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 
 ## 登录与防火墙
 
-- 普通用户按本地 UID 范围和登录 shell 筛选。只有一个时直接复用，有多个时选择一个，没有时提示创建，默认名为 `otmno`。通过系统 `passwd` 交互修改两个密码。需要时可加入 sudo 组。
+- 普通用户按本地 UID 范围和登录 shell 筛选。只有一个时直接复用，有多个时选择一个，没有时提示创建，默认名为 `otmno`。仅在确认后调用系统 `passwd` 修改相应密码。需要时可加入 sudo 组。
 - 请在本地准备 SSH 密钥。没有有效公钥时需粘贴一行公钥。脚本只需要 SSH 和 WireGuard 的公钥，请勿输入私钥。Ghostty terminfo 和本地 SSH 的 `SendEnv TERM_PROGRAM` 自行处理。
-- 初次配置 wg0 时生成并显示服务端公钥，按提示输入对端公钥和地址。若要主动连接其他服务器，可以继续添加 Peer。已有 `/etc/wireguard/wg0.conf` 会保留。完整流程只询问一遍 WG 地址，单独运行 UFW 时需重新输入。
-- SSH 使用 `/etc/ssh/sshd_config.d/00-default.conf` 中的随机高位端口，首次生成后复用。若主配置中的 Port 或其他指令冲突，需先检查并处理。完整流程先准备规则，再重载 SSH，确认从 WG 新开窗口登录成功后启用 UFW。取消确认会恢复 SSH 配置，已完成的密码、WireGuard 和防火墙规则修改会保留。
+- 初次配置 wg0 时生成并显示服务端公钥，按提示输入对端公钥和地址。若要主动连接其他服务器，可以继续添加 Peer。已有 `/etc/wireguard/wg0.conf` 默认保留，确认覆盖后会重启 wg0，可能中断当前 WG 连接。完整流程只询问一遍 WG 地址，单独运行 UFW 时需重新输入。
+- SSH 使用 `/etc/ssh/sshd_config.d/00-default.conf` 中的随机高位端口，首次生成后复用。脚本会注释 `/etc/ssh/sshd_config` 中的旧端口和模板接管的单值指令，包括重复行和旧别名 `ChallengeResponseAuthentication`、`KeepAlive`。若未加载目标端口，脚本会在主配置开头单独引入 `00-default.conf`，并通过 `sshd -T` 逐项核对模板。
+- `00-default.conf` 按文档启用 `AcceptEnv TERM_PROGRAM`。`/etc/ssh/sshd_config` 中的所有 `AcceptEnv` 行原样保留。
+- 如果其他片段仍指定旧端口或固定了 `ListenAddress`，脚本会显示预期端口、解析到的端口和监听地址。保留当前连接，在另一个窗口修正冲突，回到脚本输入 `y` 重新校验。输入 `n` 会恢复脚本改动的 SSH 文件并退出。
+- 完整流程通过校验后才添加 UFW 规则并重载 SSH。请从 WG 新开窗口验证登录，确认成功后才启用 UFW。取消登录确认会恢复 SSH 配置，已完成的密码、WireGuard 和防火墙规则修改会保留。
 - 脚本不会重置原有 UFW 规则。请检查 `ufw status verbose` 中是否有旧的公网放行规则。单独运行 Fail2ban 使用上次 UFW 保存的机型和地址。状态文件位于 `/var/lib/vps-init/`。
 
 | 机型 | WireGuard UDP 62820 | 通过 wg0 访问 SSH | 其他新增入站规则 | Fail2ban 额外白名单 |
@@ -61,7 +66,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 - sing-box 使用 `/etc/sing-box/config.json`，Xray 使用 `/usr/local/etc/xray/config.json`。请手动补全占位符。落地机 Xray 原文中 `routing.rules` 的 `user` 数组首项缺一个双引号，模板第 145 行按原文保留，需要在启动前修正。
 - Nginx 使用官方稳定源。两种机型都安装 `nginx.conf` 和 `stream-conf.d/443-sni.conf`。线路机监听 443，落地机仅将两条外部监听改为 8443。落地机跳过网站配置。
 - 线路机默认将 evacm 版本放在 `/etc/nginx/conf.d/main.conf` 和 `/etc/nginx/snippets/custom.*.conf`。两套完整版本分别保存在 `/etc/nginx/templates/evacm/` 和 `/etc/nginx/templates/AniGallery/`。切换时同时替换 main.conf 和两个 custom 文件，并使 snippets 文件名与模板引用的域名一致。
-- acme.sh 首次安装会询问邮箱。看到出口地址后，请在 Cloudflare 放行并准备 DNS，随后输入 CF_Token、CF_Zone_ID 和域名。令牌隐藏输入，acme.sh 会为续期保存凭据。证书放在 `/etc/nginx/ssl/<域名>/` 下，分别为 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
+- acme.sh 首次安装会询问邮箱。看到出口地址后，请在 Cloudflare 放行并准备 DNS，随后输入域名、CF_Token 和 CF_Zone_ID。令牌隐藏输入，acme.sh 会为续期保存凭据。证书放在 `/etc/nginx/ssl/<域名>/` 下，分别为 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
 - logrotate 按文档使用 `rotate 0`，强制测试会清空代理日志。网络模块只执行软件包安装，软件包自身的安装脚本仍可能改变系统的 DNS 设置。
 
 ## 终端配置同步

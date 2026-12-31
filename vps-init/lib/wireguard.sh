@@ -86,6 +86,9 @@ configure_wg() {
   read_wg_addresses
   if [[ ! -s /etc/wireguard/wg0.conf ]]; then
     create_wg_config
+  elif confirm '/etc/wireguard/wg0.conf 已存在，是否覆盖并重启 wg0？当前 WG 连接可能中断。'; then
+    create_wg_config
+    systemctl restart wg-quick@wg0
   else
     log '保留现有 /etc/wireguard/wg0.conf'
     chmod 0600 /etc/wireguard/wg0.conf

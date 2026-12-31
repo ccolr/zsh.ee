@@ -9,12 +9,16 @@ require_root
 require_x86_64
 apt_install ca-certificates curl git tar
 
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf -- "${tmp_dir}"' EXIT
-curl -fsSL \
-  https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.tar.gz \
-  -o "${tmp_dir}/nvim.tar.gz"
-tar -C /opt -xzf "${tmp_dir}/nvim.tar.gz"
+if [[ -x /opt/nvim-linux-x86_64/bin/nvim ]]; then
+  log "已安装，跳过 Neovim 程序"
+else
+  tmp_dir="$(mktemp -d)"
+  trap 'rm -rf -- "${tmp_dir}"' EXIT
+  curl -fsSL \
+    https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.tar.gz \
+    -o "${tmp_dir}/nvim.tar.gz"
+  tar -C /opt -xzf "${tmp_dir}/nvim.tar.gz"
+fi
 
 install_config "${CONFIG_DIR}/nvim/init.lua" "${HOME}/.config/nvim/init.lua"
 install_config "${CONFIG_DIR}/nvim/lua/config/lazy.lua" "${HOME}/.config/nvim/lua/config/lazy.lua"
@@ -24,8 +28,8 @@ install_config "${CONFIG_DIR}/nvim/lua/plugins/startify.lua" "${HOME}/.config/nv
 append_managed_block "${CONFIG_DIR}/nvim/bashrc.sh" "${HOME}/.bashrc" nvim
 
 lazy_path="${XDG_DATA_HOME:-${HOME}/.local/share}/nvim/lazy/lazy.nvim"
-if [[ -d "${lazy_path}/.git" ]]; then
-  git -C "${lazy_path}" pull --ff-only
+if [[ -d "$lazy_path/.git" ]]; then
+  confirm '已安装 lazy.nvim，是否更新并同步插件？' || exit 0
 else
   git clone --filter=blob:none --branch=stable \
     https://github.com/folke/lazy.nvim.git "${lazy_path}"

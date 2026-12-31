@@ -13,15 +13,19 @@ else
   select_user
 fi
 [[ -d "$HOME/.config" ]] || die '缺少 /root/.config'
-log "正在同步 /root/.config 到 $login_user 的家目录"
 user_home="$(getent passwd "$login_user" | cut -d: -f6)"
-tar -C "$HOME" -cf - .config | as_user tar --no-same-owner -C "$user_home" -xf -
-as_user chgrp -hR "$(id -gn "$login_user")" "$user_home/.config"
+if ! as_user test -d "$user_home/.config" || confirm "$user_home/.config 已存在，是否同步并覆盖同名文件？"; then
+  tar -C "$HOME" -cf - .config | as_user tar --no-same-owner -C "$user_home" -xf -
+  as_user chgrp -hR "$(id -gn "$login_user")" "$user_home/.config"
+fi
 
 sync_block() {
   local file="$1" name="$2"
   [[ -f "$HOME/$file" ]] || return 0
   grep -Fqx "# >>> vps-init: $name >>>" "$HOME/$file" || return 0
+  if as_user grep -Fsqx "# >>> vps-init: $name >>>" "$user_home/$file"; then
+    confirm "$user_home/$file 已有 $name 配置，是否覆盖该部分？" || return 0
+  fi
   awk -v name="$name" '
     $0 == "# >>> vps-init: " name " >>>" {inside=1; next}
     $0 == "# <<< vps-init: " name " <<<" {inside=0}

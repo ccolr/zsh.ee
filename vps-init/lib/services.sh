@@ -40,13 +40,16 @@ ensure_account() {
 install_proxy_config() {
   local service="$1" target="$2" file
   shift 2
-  install_config "$CONFIG_DIR/$service/$VPS_ROLE.json" "$target" 0640
-  chown "root:$service" "$target"
-  install -d -o "$service" -g "$service" -m 0750 "/var/log/$service"
+  if allow_write "$target"; then
+    install -D -m 0640 "$CONFIG_DIR/$service/$VPS_ROLE.json" "$target"
+    chown "root:$service" "$target"
+  fi
+  [[ -d "/var/log/$service" ]] || install -d -o "$service" -g "$service" -m 0750 "/var/log/$service"
   for file in "$@"; do
+    [[ ! -e "/var/log/$service/$file" ]] || continue
     touch "/var/log/$service/$file"
     chown "$service:$service" "/var/log/$service/$file"
     chmod 0640 "/var/log/$service/$file"
   done
-  log "$service 已停止并禁用自启，模板已写入 $target"
+  log "$service 配置路径 $target"
 }

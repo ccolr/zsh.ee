@@ -77,8 +77,24 @@ require_x86_64() {
   fi
 }
 
+package_installed() {
+  [[ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" == installed ]]
+}
+
 apt_install() {
+  local package missing=()
   require_apt
+  if [[ "$1" != -* ]]; then
+    for package in "$@"; do
+      if package_installed "$package"; then
+        log "已安装，跳过 $package"
+      else
+        missing+=("$package")
+      fi
+    done
+    (( ${#missing[@]} )) || return 0
+    set -- "${missing[@]}"
+  fi
   if [[ "${VPS_INIT_APT_UPDATED:-0}" != "1" ]]; then
     apt-get update
     VPS_INIT_APT_UPDATED=1
@@ -86,11 +102,16 @@ apt_install() {
   DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
 }
 
+allow_write() {
+  [[ ! -e "$1" && ! -L "$1" ]] || confirm "$1 已存在，是否覆盖？"
+}
+
 install_config() {
   local source_file="$1"
   local target_file="$2"
   local mode="${3:-0644}"
 
+  allow_write "$target_file" || return 0
   install -D -m "${mode}" "${source_file}" "${target_file}"
 }
 
@@ -101,9 +122,12 @@ append_managed_block() {
   local start_marker="# >>> vps-init: ${block_name} >>>"
   local end_marker="# <<< vps-init: ${block_name} <<<"
 
-  touch "${target_file}"
+  [[ -e "$target_file" ]] || touch "$target_file"
   if grep -Fqx "$start_marker" "$target_file"; then
     grep -Fqx "$end_marker" "$target_file" || die "$target_file 中存在未闭合的 $block_name 配置块"
+    if [[ "$source_file" != - ]]; then
+      confirm "$target_file 已有 $block_name 配置，是否覆盖该部分？" || return 0
+    fi
     sed -i "\\|^${start_marker}$|,\\|^${end_marker}$|d" "${target_file}"
   fi
   {

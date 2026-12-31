@@ -19,15 +19,18 @@ public_ip() {
 
 issue_certificate() (
   umask 077
-  read -r -s -p '请输入 CF_Token（隐藏输入）> ' CF_Token
-  printf '\n'
-  read -r -p '请输入 CF_Zone_ID > ' CF_Zone_ID
   read -r -p '请输入证书域名 > ' domain
-  [[ -n "$CF_Token" && -n "$CF_Zone_ID" ]] || die 'CF_Token 和 CF_Zone_ID 不能为空'
   [[ "$domain" =~ ^(\*\.)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$domain" != *..* && "$domain" != *. ]] ||
     die '域名格式错误'
   ssl_dir="/etc/nginx/ssl/$domain"
 
+  if [[ -e "$ssl_dir/cert.pem" || -e "$ssl_dir/key.pem" || -e "$ssl_dir/fullchain.pem" ]]; then
+    confirm "$domain 已有证书文件，是否重新申请并覆盖？" || exit 0
+  fi
+  read -r -s -p '请输入 CF_Token（隐藏输入）> ' CF_Token
+  printf '\n'
+  read -r -p '请输入 CF_Zone_ID > ' CF_Zone_ID
+  [[ -n "$CF_Token" && -n "$CF_Zone_ID" ]] || die 'CF_Token 和 CF_Zone_ID 不能为空'
   log "申请 $domain 的证书"
   CF_Token="$CF_Token" CF_Zone_ID="$CF_Zone_ID" "$acme" --issue \
     --server letsencrypt --dns dns_cf -d "$domain" --keylength ec-256 --force
@@ -44,13 +47,15 @@ require_root
 apt_install ca-certificates cron curl python3
 systemctl enable --now cron
 acme=/root/.acme.sh/acme.sh
-if [[ ! -x "$acme" ]]; then
+if [[ -x "$acme" ]]; then
+  confirm '已安装 acme.sh，是否继续申请证书？' || exit 0
+else
   read -r -p '请输入 acme.sh 注册邮箱 [o@cco.moe] > ' email
   email="${email:-o@cco.moe}"
   [[ "$email" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+$ ]] || die '邮箱格式错误'
   curl -fsSL https://get.acme.sh | sh -s "email=$email"
 fi
-"$acme" --upgrade --auto-upgrade
+grep -Eqs "^AUTO_UPGRADE=['\"]?1['\"]?$" "$HOME/.acme.sh/account.conf" || "$acme" --upgrade --auto-upgrade
 
 log "本机公网 IPv4  $(public_ip 4)"
 log "本机公网 IPv6  $(public_ip 6)"

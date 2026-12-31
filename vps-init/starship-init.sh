@@ -8,10 +8,14 @@ source "${SCRIPT_DIR}/lib/common.sh"
 require_root
 apt_install ca-certificates curl
 
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf -- "${tmp_dir}"' EXIT
-curl -fsSL https://starship.rs/install.sh -o "${tmp_dir}/install.sh"
-sh "${tmp_dir}/install.sh" --yes
+if command -v starship >/dev/null; then
+  log "已安装，跳过 Starship 程序"
+else
+  tmp_dir="$(mktemp -d)"
+  trap 'rm -rf -- "${tmp_dir}"' EXIT
+  curl -fsSL https://starship.rs/install.sh -o "${tmp_dir}/install.sh"
+  sh "${tmp_dir}/install.sh" --yes
+fi
 
 install_config "${CONFIG_DIR}/starship/apple.toml" "${HOME}/.config/starship/apple.toml"
 install_config "${CONFIG_DIR}/starship/ghostty.toml" "${HOME}/.config/starship/ghostty.toml"

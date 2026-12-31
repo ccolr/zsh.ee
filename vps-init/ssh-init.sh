@@ -15,17 +15,17 @@ command -v sshd >/dev/null || die '请先安装并启动 openssh-server'
 sshd -t
 apt_install sudo adduser iproute2 openssh-client python3 wireguard
 configure_user
+if ! allow_write "$ssh_config"; then
+  [[ "${1:-}" == --with-ufw ]] || exit 0
+  exec bash "$SCRIPT_DIR/ufw-init.sh"
+fi
 ssh_port="$(configured_port || generate_port)"
 log "SSH 端口 $ssh_port"
 configure_wg
 if [[ "${1:-}" == --with-ufw ]]; then
   apt_install ufw
-  prepare_ufw
 fi
-switch_ssh
+switch_ssh "$@"
 install -d -m 0700 "$STATE_DIR"
 printf '%s\n' "$login_user" > "$STATE_DIR/ssh-user"
-if [[ "${1:-}" == --with-ufw ]]; then
-  enable_ufw
-fi
 log "SSH 已配置，请使用 ssh -p $ssh_port $login_user@$server_ip"

@@ -8,18 +8,27 @@ source "${SCRIPT_DIR}/lib/common.sh"
 require_root
 apt_install bat ca-certificates curl fd-find git tree tmux
 
-ln -sfn "$(command -v fdfind)" /usr/local/bin/fd
-ln -sfn "$(command -v batcat)" /usr/local/bin/bat
-
-if [[ -d "${HOME}/.fzf/.git" ]]; then
-  git -C "${HOME}/.fzf" pull --ff-only
-else
-  git clone --depth 1 https://github.com/junegunn/fzf.git "${HOME}/.fzf"
+if [[ ! /usr/local/bin/fd -ef "$(command -v fdfind)" ]] && allow_write /usr/local/bin/fd; then
+  ln -sfn "$(command -v fdfind)" /usr/local/bin/fd
 fi
-"${HOME}/.fzf/install" --bin
-for tool in fzf fzf-tmux fzf-preview.sh; do
-  install -m 0755 "${HOME}/.fzf/bin/$tool" "/usr/local/bin/$tool"
-done
+if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]] && allow_write /usr/local/bin/bat; then
+  ln -sfn "$(command -v batcat)" /usr/local/bin/bat
+fi
+
+if [[ -x /usr/local/bin/fzf && -x /usr/local/bin/fzf-tmux && -x /usr/local/bin/fzf-preview.sh ]]; then
+  log "已安装，跳过 fzf 程序"
+else
+  if [[ -d "${HOME}/.fzf/.git" ]]; then
+    git -C "${HOME}/.fzf" pull --ff-only
+  else
+    git clone --depth 1 https://github.com/junegunn/fzf.git "${HOME}/.fzf"
+  fi
+  "${HOME}/.fzf/install" --bin
+  for tool in fzf fzf-tmux fzf-preview.sh; do
+    [[ ! -x "/usr/local/bin/$tool" ]] || continue
+    install -m 0755 "${HOME}/.fzf/bin/$tool" "/usr/local/bin/$tool"
+  done
+fi
 
 append_managed_block "${CONFIG_DIR}/fzf/bashrc.sh" "${HOME}/.bashrc" fzf
 append_managed_block "${CONFIG_DIR}/fzf/profile.sh" "${HOME}/.profile" fzf

@@ -9,6 +9,9 @@ source "$SCRIPT_DIR/lib/firewall.sh"
 
 require_root
 require_role
+if package_installed ufw; then
+  confirm '已安装 UFW，是否继续配置防火墙规则？' || exit 0
+fi
 ssh_port="$(configured_port)" || die '请先运行 SSH 模块生成端口'
 apt_install iproute2 python3 wireguard ufw
 configure_wg

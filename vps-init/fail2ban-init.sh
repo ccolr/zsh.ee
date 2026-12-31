@@ -13,6 +13,7 @@ read -r role trusted_ip < "$STATE_DIR/ufw"
 [[ "$role" == "$VPS_ROLE" ]] || die '机型与上次 UFW 配置不符'
 valid_ip "$trusted_ip" || die 'UFW 保存的白名单 IP 无效'
 apt_install fail2ban python3-systemd
+allow_write /etc/fail2ban/jail.local || exit 0
 sed -e "s/__SSH_PORT__/$ssh_port/" -e "s/<WG IP>/$trusted_ip/" \
   "$CONFIG_DIR/ssh/jail.local" > /etc/fail2ban/jail.local
 fail2ban-client -t

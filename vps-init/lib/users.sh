@@ -52,10 +52,8 @@ configure_user() {
       confirm "是否将 $login_user 加入 sudo 组？"; then
     usermod -aG sudo "$login_user"
   fi
-  log "请设置 $login_user 的新密码"
-  passwd "$login_user"
-  log '请设置 root 的新密码'
-  passwd root
+  if confirm "是否修改 $login_user 的密码？"; then passwd "$login_user"; fi
+  if confirm '是否修改 root 的密码？'; then passwd root; fi
 
   as_user bash -ec '
     umask 077
