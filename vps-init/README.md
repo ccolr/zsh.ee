@@ -27,7 +27,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | 2 | SSH 防护 | 选择或创建普通用户，分别询问是否修改两个账户的密码，配置公钥、wg0 和 SSH |
 | 3 | UFW | 单独运行时先重建 wg0。清空旧规则，按机型和 SSH 端口重建规则，处理 ICMP 并启用 |
 | 4 | Fail2ban | 根据 UFW 步骤保存的地址设置白名单，校验并启用 sshd 防护 |
-| 5 | 系统调优 | 在 99-ip-forward.conf 开启 IPv4 转发，将终端交给 tcpfit，由你选择全部选项 |
+| 5 | 系统调优 | 开启 IPv4 转发，选择 tcpfit 自动调优或按文档写入手动调优参数 |
 | 6 | Realm | 安装并启用服务，端点保持注释，可自行编辑 /etc/realm/config.toml |
 | 7 | Neovim | 安装 Neovim、lazy.nvim、插件和主题 |
 | 8 | TERM_PROGRAM | 配置并校验 sudo 保留 TERM_PROGRAM |
@@ -60,6 +60,13 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | --- | --- | --- | --- | --- |
 | 线路机 | 限速 | 本地 Mac WG IP → 线路机 WG IP | TCP 80、443 | 本地 Mac WG IP |
 | 落地机 | 仅线路机公网 IP，限速 | 线路机 WG IP → 落地机 WG IP | 线路机公网 IP → TCP 8443 | 线路机公网 IP |
+
+## 系统调优
+
+单独运行模块 5 或执行完整流程时，都需要选择调优方式。两种方式都会写入并应用 `/etc/sysctl.d/99-ip-forward.conf`。
+
+1. **tcpfit 自动调优**。下载并运行 tcpfit，由你在终端里选择脚本内的选项。若之前用过手动方案，启动 tcpfit 前会将 `99-opt.conf` 改名为 `99-opt.conf.disabled`。tcpfit 返回错误时恢复原文件名。
+2. **手动调优**。按流程文档将 BBR、TCP Fast Open 和 TCP 缓冲区参数写入 `/etc/sysctl.d/99-opt.conf`，并用 `sysctl -p` 立即应用。此选项不下载或运行 tcpfit，也不会删除 tcpfit 之前生成的文件。
 
 ## 手动完成服务配置
 

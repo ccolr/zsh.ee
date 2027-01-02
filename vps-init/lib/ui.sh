@@ -48,7 +48,7 @@ MODULES=(
   'ssh SSH 防护与 WireGuard'
   'ufw UFW 防火墙'
   'fail2ban Fail2ban'
-  'tuning 系统调优（IP 转发与 tcpfit）'
+  'tuning 系统调优（tcpfit 或手动配置）'
   'realm Realm'
   'nvim Neovim'
   'env sudo 保留 TERM_PROGRAM'
