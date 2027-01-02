@@ -8,6 +8,7 @@ source "$SCRIPT_DIR/lib/wireguard.sh"
 source "$SCRIPT_DIR/lib/firewall.sh"
 
 require_root
+show_module
 require_role
 ssh_port="$(configured_port)" || die '请先运行 SSH 模块生成端口'
 apt_install iproute2 python3 wireguard ufw

@@ -6,11 +6,12 @@ source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/services.sh"
 
 require_root
+show_module
 require_role
 require_x86_64
 apt_install ca-certificates curl unzip
 if [[ -x /usr/local/bin/xray && -s /usr/local/share/xray/geoip.dat && -s /usr/local/share/xray/geosite.dat ]]; then
-  log '已安装，跳过 xray 安装'
+  skip 'Xray 已安装'
 else
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf -- "$tmp_dir"' EXIT

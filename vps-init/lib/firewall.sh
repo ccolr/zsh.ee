@@ -15,12 +15,14 @@ drop_echo() {
 prepare_ufw() {
   local line_ip line_name
   if [[ "$VPS_ROLE" == exit ]]; then
-    read_ip line_ip '请输入线路机的公网 IP'
-    read -r -p '请输入线路机名称（用于规则备注）> ' line_name
+    read_ip line_ip '线路机公网 IP'
+    ask '线路机名称（用于规则备注）' line_name
     [[ -n "$line_name" && "$line_name" != *"'"* ]] || die '线路机名称无效'
   fi
 
   # 先收齐输入，避免重置后停在交互提示上。
+  warn "即将清空 UFW 旧规则，按$(role_name)配置重建。"
+  log "SSH  $peer_ip → $server_ip:$ssh_port  ·  wg0"
   ufw --force reset
   rm -f -- "$STATE_DIR/ufw"
   if [[ "$VPS_ROLE" == line ]]; then
@@ -42,9 +44,11 @@ prepare_ufw() {
 }
 
 enable_ufw() {
+  log "正在启用 UFW…"
   ufw --force enable
   ufw reload
   ufw status verbose
   install -d -m 0700 "$STATE_DIR"
   printf '%s %s\n' "$VPS_ROLE" "$trusted_ip" > "$STATE_DIR/ufw"
+  done_msg "UFW 已启用  ·  Fail2ban 白名单 $trusted_ip"
 }

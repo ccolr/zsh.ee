@@ -51,5 +51,5 @@ install_proxy_config() {
     chown "$service:$service" "/var/log/$service/$file"
     chmod 0640 "/var/log/$service/$file"
   done
-  log "$service 配置路径 $target"
+  log "$service 配置  $target"
 }

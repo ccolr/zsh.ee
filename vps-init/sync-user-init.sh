@@ -6,6 +6,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/users.sh"
 
 require_root
+show_module
 [[ -d "$HOME/.config" ]] || die '缺少 /root/.config'
 if [[ -s "$STATE_DIR/ssh-user" ]]; then
   login_user="$(<"$STATE_DIR/ssh-user")"
@@ -14,6 +15,7 @@ else
   select_user
 fi
 user_home="$(getent passwd "$login_user" | cut -d: -f6)"
+log "同步目标  $login_user  ·  $user_home"
 if ! as_user test -d "$user_home/.config" || confirm "$user_home/.config 已存在，是否同步并覆盖同名文件？"; then
   tar -C "$HOME" -cf - .config | as_user tar --no-same-owner -C "$user_home" -xf -
   as_user chgrp -hR "$(id -gn "$login_user")" "$user_home/.config"
@@ -24,7 +26,7 @@ sync_block() {
   [[ -f "$HOME/$file" ]] || return 0
   grep -Fqx "# >>> vps-init: $name >>>" "$HOME/$file" || return 0
   if as_user grep -Fsqx "# >>> vps-init: $name >>>" "$user_home/$file"; then
-    confirm "$user_home/$file 已有 $name 配置，是否覆盖该部分？" || return 0
+    confirm "覆盖 $user_home/$file 中的 $name 配置？" || return 0
   fi
   awk -v name="$name" '
     $0 == "# >>> vps-init: " name " >>>" {inside=1; next}
@@ -42,4 +44,4 @@ sync_block .profile fzf
 if command -v bat >/dev/null; then
   as_user bat cache --build
 fi
-log "已同步 $login_user 的终端配置"
+done_msg "$login_user 的终端配置处理完毕"

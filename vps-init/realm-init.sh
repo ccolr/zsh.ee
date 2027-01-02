@@ -6,11 +6,12 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 require_root
+show_module
 require_x86_64
 apt_install ca-certificates curl tar
 
 if [[ -x /usr/local/bin/realm ]]; then
-  log "已安装，跳过 Realm 二进制"
+  skip "Realm 二进制已安装"
 else
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf -- "${tmp_dir}"' EXIT
@@ -26,4 +27,4 @@ install_config "${CONFIG_DIR}/realm/realm.service" /etc/systemd/system/realm.ser
 systemctl daemon-reload
 systemctl enable --now realm
 
-log 'Realm 已启用'
+done_msg 'Realm 已启用'

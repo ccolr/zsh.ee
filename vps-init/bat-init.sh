@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 require_root
+show_module
 apt_install bat ca-certificates wget
 if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]] && allow_write /usr/local/bin/bat; then
   ln -sfn "$(command -v batcat)" /usr/local/bin/bat
@@ -23,4 +24,4 @@ done
 bat cache --build
 append_managed_block "${CONFIG_DIR}/bat/bashrc.sh" "${HOME}/.bashrc" bat-theme
 
-log 'Catppuccin bat 主题和缓存已配置'
+done_msg 'Catppuccin bat 主题和缓存已配置'

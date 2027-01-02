@@ -4,31 +4,27 @@ PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="${PROJECT_DIR}/configs"
 STATE_DIR=/var/lib/vps-init
 
-log() {
-  printf '==> %s\n' "$*"
-}
-
-die() {
-  printf '错误：%s\n' "$*" >&2
-  exit 1
-}
+source "$PROJECT_DIR/lib/ui.sh"
 
 confirm() {
   local reply
-  read -r -p "$1 [y/N] " reply || die '输入中断'
+  ask "$1 [y/N]" reply || die '输入中断'
   [[ "$reply" == [yY] || "$reply" == yes ]]
 }
 
 choose_role() {
   local answer
+  heading 'VPS 初始化'
+  printf '  1  线路机      2  落地机\n'
   while true; do
-    read -r -p '请选择 VPS 类型 [1] 线路机 [2] 落地机 > ' answer || die '需要交互终端'
+    ask '选择机型' answer || die '需要交互终端'
     case "$answer" in
-      1|线路机) export VPS_ROLE=line; return ;;
-      2|落地机) export VPS_ROLE=exit; return ;;
-      *) printf '请输入 1 或 2。\n' >&2 ;;
+      1|线路机) export VPS_ROLE=line; break ;;
+      2|落地机) export VPS_ROLE=exit; break ;;
+      *) warn '请输入 1 或 2。' ;;
     esac
   done
+  log "机型  $(role_name)"
 }
 
 require_role() {
@@ -55,8 +51,7 @@ PY
 
 require_root() {
   if [[ "${EUID}" -ne 0 ]]; then
-    printf '此模块需要 root 权限。\n' >&2
-    exit 1
+    die '请使用 root 或 sudo 运行。'
   fi
   export HOME=/root
   export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
@@ -65,15 +60,13 @@ require_root() {
 
 require_apt() {
   if ! command -v apt-get >/dev/null 2>&1; then
-    printf '此脚本仅支持使用 apt 的 Debian/Ubuntu 系统。\n' >&2
-    exit 1
+    die '仅支持使用 apt 的 Debian 或 Ubuntu 系统。'
   fi
 }
 
 require_x86_64() {
   if [[ "$(uname -m)" != "x86_64" ]]; then
-    printf '此模块当前只配置了 x86_64 安装包。\n' >&2
-    exit 1
+    die '此模块仅提供 x86_64 安装包。'
   fi
 }
 
@@ -82,28 +75,33 @@ package_installed() {
 }
 
 apt_install() {
-  local package missing=()
+  local package missing=() installed=()
   require_apt
   if [[ "$1" != -* ]]; then
     for package in "$@"; do
       if package_installed "$package"; then
-        log "已安装，跳过 $package"
+        installed+=("$package")
       else
         missing+=("$package")
       fi
     done
+    if (( ${#installed[@]} )); then
+      skip "已安装  ${installed[*]}"
+    fi
     (( ${#missing[@]} )) || return 0
+    log "正在安装  ${missing[*]}"
     set -- "${missing[@]}"
   fi
   if [[ "${VPS_INIT_APT_UPDATED:-0}" != "1" ]]; then
-    apt-get update
+    log "正在更新 APT 软件包索引…"
+    quiet_apt update
     VPS_INIT_APT_UPDATED=1
   fi
-  DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
+  DEBIAN_FRONTEND=noninteractive quiet_apt install -y "$@"
 }
 
 allow_write() {
-  [[ ! -e "$1" && ! -L "$1" ]] || confirm "$1 已存在，是否覆盖？"
+  [[ ! -e "$1" && ! -L "$1" ]] || confirm "覆盖已有文件 $1？"
 }
 
 install_config() {
@@ -126,7 +124,7 @@ append_managed_block() {
   if grep -Fqx "$start_marker" "$target_file"; then
     grep -Fqx "$end_marker" "$target_file" || die "$target_file 中存在未闭合的 $block_name 配置块"
     if [[ "$source_file" != - ]]; then
-      confirm "$target_file 已有 $block_name 配置，是否覆盖该部分？" || return 0
+      confirm "覆盖 $target_file 中的 $block_name 配置？" || return 0
     fi
     sed -i "\\|^${start_marker}$|,\\|^${end_marker}$|d" "${target_file}"
   fi

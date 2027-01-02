@@ -18,7 +18,7 @@ public_ip() {
 }
 
 choose_domain() {
-  read -r -p '请输入证书域名 > ' domain
+  ask '证书域名' domain
   [[ "$domain" =~ ^(\*\.)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$domain" != *..* && "$domain" != *. ]] ||
     die '域名格式错误'
   ssl_dir="/etc/nginx/ssl/$domain"
@@ -30,11 +30,11 @@ choose_domain() {
 
 issue_certificate() (
   umask 077
-  read -r -s -p '请输入 CF_Token（隐藏输入）> ' CF_Token
+  ask 'CF_Token（输入隐藏）' CF_Token -s
   printf '\n'
-  read -r -p '请输入 CF_Zone_ID > ' CF_Zone_ID
+  ask 'CF_Zone_ID' CF_Zone_ID
   [[ -n "$CF_Token" && -n "$CF_Zone_ID" ]] || die 'CF_Token 和 CF_Zone_ID 不能为空'
-  log "申请 $domain 的证书"
+  log "正在为 $domain 申请证书…"
   CF_Token="$CF_Token" CF_Zone_ID="$CF_Zone_ID" "$acme" --issue \
     --server letsencrypt --dns dns_cf -d "$domain" --keylength ec-256 --force
 
@@ -43,28 +43,29 @@ issue_certificate() (
     --cert-file "$ssl_dir/cert.pem" \
     --key-file "$ssl_dir/key.pem" \
     --fullchain-file "$ssl_dir/fullchain.pem"
-  log "已安装 $ssl_dir/{cert.pem,key.pem,fullchain.pem}"
+  done_msg "证书已安装到 $ssl_dir/"
 )
 
 require_root
+show_module
 acme=/root/.acme.sh/acme.sh
 if [[ -x "$acme" ]]; then
-  confirm '已安装 acme.sh，是否继续申请证书？' || exit 0
+  confirm 'acme.sh 已安装，继续申请证书？' || { skip '证书申请'; exit 0; }
 fi
-choose_domain || exit 0
+choose_domain || { skip "保留 $domain 的原证书"; exit 0; }
 apt_install ca-certificates cron curl python3
 systemctl enable --now cron
 if [[ ! -x "$acme" ]]; then
-  read -r -p '请输入 acme.sh 注册邮箱 [o@cco.moe] > ' email
+  ask 'acme.sh 注册邮箱 [o@cco.moe]' email
   email="${email:-o@cco.moe}"
   [[ "$email" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+$ ]] || die '邮箱格式错误'
   curl -fsSL https://get.acme.sh | sh -s "email=$email"
 fi
 grep -Eqs "^AUTO_UPGRADE=['\"]?1['\"]?$" "$HOME/.acme.sh/account.conf" || "$acme" --upgrade --auto-upgrade
 
-log "本机公网 IPv4  $(public_ip 4)"
-log "本机公网 IPv6  $(public_ip 6)"
-log '请在 Cloudflare 放行以上出口 IP 并准备好 DNS 记录，再输入凭据。'
+log "Cloudflare · 请先放行以下出口地址并准备好 DNS 记录。"
+log "公网 IPv4  $(public_ip 4)"
+log "公网 IPv6  $(public_ip 6)"
 issue_certificate
 while confirm '是否为其他域名申请证书？'; do
   if choose_domain; then issue_certificate; fi

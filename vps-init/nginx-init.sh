@@ -6,6 +6,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/services.sh"
 
 require_root
+show_module
 require_role
 source /etc/os-release
 case "$ID:${VERSION_CODENAME:-}" in
@@ -15,7 +16,7 @@ esac
 
 apt_install ca-certificates curl
 if package_installed nginx; then
-  log '已安装，跳过 nginx 安装'
+  skip 'Nginx 已安装'
 else
   repo="https://nginx.org/packages/$ID"
   if allow_write /usr/share/keyrings/nginx.asc; then
@@ -29,14 +30,15 @@ else
   if allow_write /etc/apt/preferences.d/99nginx; then
     printf 'Package: nginx\nPin: origin nginx.org\nPin-Priority: 900\n' > /etc/apt/preferences.d/99nginx
   fi
-  apt-get update
+  log '正在更新 Nginx 官方源…'
+  quiet_apt update
   VPS_INIT_APT_UPDATED=1
   policy="$(LC_ALL=C apt-cache policy nginx)"
-  printf '%s\n' "$policy"
   candidate="$(awk '$1=="Candidate:" {print $2}' <<< "$policy")"
   apt-cache madison nginx | awk -v version="$candidate" -v repo="$repo" '
     $3 == version && $5 == repo {found=1} END {exit !found}
   ' || die 'nginx 候选版本不在官方源，已停止安装'
+  log "正在安装 Nginx $candidate  ·  $repo"
   install_stopped nginx apt_install -o Dpkg::Options::=--force-confold "nginx=$candidate"
 fi
 if [[ -f /etc/nginx/conf.d/default.conf && ! -e /etc/nginx/conf.d/default.conf.disabled ]] &&

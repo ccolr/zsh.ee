@@ -6,10 +6,11 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 require_root
+show_module
 apt_install ca-certificates curl
 
 if command -v starship >/dev/null; then
-  log "已安装，跳过 Starship 程序"
+  skip "Starship 程序已安装"
 else
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf -- "${tmp_dir}"' EXIT
@@ -23,4 +24,4 @@ install_config "${CONFIG_DIR}/starship/vscode.toml" "${HOME}/.config/starship/vs
 install_config "${CONFIG_DIR}/starship/default.toml" "${HOME}/.config/starship/default.toml"
 append_managed_block "${CONFIG_DIR}/starship/bashrc.sh" "${HOME}/.bashrc" starship
 
-log 'Starship 与主题已安装到当前用户目录'
+done_msg 'Starship 与主题已安装到当前用户目录'

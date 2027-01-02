@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
 
 require_root
+show_module
 apt_install bat ca-certificates curl fd-find git tree tmux
 
 if [[ ! /usr/local/bin/fd -ef "$(command -v fdfind)" ]] && allow_write /usr/local/bin/fd; then
@@ -16,7 +17,7 @@ if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]] && allow_write /usr/loc
 fi
 
 if [[ -x /usr/local/bin/fzf && -x /usr/local/bin/fzf-tmux && -x /usr/local/bin/fzf-preview.sh ]]; then
-  log "已安装，跳过 fzf 程序"
+  skip "fzf 程序已安装"
 else
   if [[ -d "${HOME}/.fzf/.git" ]]; then
     git -C "${HOME}/.fzf" pull --ff-only
@@ -33,4 +34,4 @@ fi
 append_managed_block "${CONFIG_DIR}/fzf/bashrc.sh" "${HOME}/.bashrc" fzf
 append_managed_block "${CONFIG_DIR}/fzf/profile.sh" "${HOME}/.profile" fzf
 
-log 'fzf、fd、bat、tree 与 Bash 集成已安装'
+done_msg 'fzf、fd、bat、tree 与 Bash 集成已安装'

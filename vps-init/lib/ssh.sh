@@ -46,7 +46,7 @@ copy_sshd_main() (
 
 write_sshd_main() {
   until copy_sshd_main "$1"; do
-    log "无法写入 $sshd_main，尚未重载 SSH。请保留当前连接。"
+    warn "无法写入 $sshd_main，尚未重载 SSH。请保留当前连接。"
     lsattr -d "$sshd_main" 2>/dev/null || true
     findmnt -no TARGET,VFS-OPTIONS -T "$sshd_main" 2>/dev/null || true
     confirm '处理写入限制后重试？选 N 将回滚并退出。' || die '已取消 SSH 切换'
@@ -130,7 +130,7 @@ switch_ssh() (
   fi
   restore_ssh() {
     local failed=0
-    log '正在恢复原来的 SSH 配置'
+    warn '正在恢复原来的 SSH 配置。'
     if [[ -f "$tmp_dir/original" ]]; then
       cmp -s "$tmp_dir/original" "$ssh_config" || cp -p "$tmp_dir/original" "$ssh_config" || failed=1
     else
@@ -140,11 +140,11 @@ switch_ssh() (
       copy_sshd_main "$tmp_dir/main.original" || failed=1
     fi
     if (( failed )); then
-      log "SSH 配置未完全恢复，备份保留在 $tmp_dir。请保留当前连接，暂勿重载 SSH。" >&2
+      warn "SSH 配置未完全恢复，备份保留在 $tmp_dir。请保留当前连接，暂勿重载 SSH。" >&2
       return 1
     fi
     if (( reload_attempted )); then
-      reload_ssh || log '恢复后重载失败，请保留当前会话并检查 sshd'
+      reload_ssh || warn '恢复后重载失败，请保留当前会话并检查 sshd'
     fi
     rm -rf -- "$tmp_dir"
   }
@@ -157,14 +157,17 @@ switch_ssh() (
   trap restore_ssh EXIT
   sed "s/__SSH_PORT__/$ssh_port/" "$CONFIG_DIR/ssh/00-default.conf" > "$tmp_dir/new"
   install -D -m 0644 "$tmp_dir/new" "$ssh_config"
+  log "正在应用并检查 SSH 配置…"
   prepare_sshd_main "$tmp_dir"
   until check_sshd; do
-    log 'SSH 配置检查失败，尚未重载 SSH。请保留当前会话，修正报错后重试。'
+    warn 'SSH 配置检查失败，尚未重载 SSH。请保留当前会话，修正报错后重试。'
     confirm '是否重新检查？选 N 将恢复原 SSH 配置并退出。' || die '已取消 SSH 切换'
   done
   if [[ "${1:-}" == --with-ufw ]]; then
+    show_module ufw
     prepare_ufw
   fi
+  log "正在重载 SSH…"
   reload_attempted=1
   reload_ssh
   trap - EXIT

@@ -15,13 +15,13 @@ fi
 
 for tool in bash curl tar gzip sha256sum; do
   if ! command -v "$tool" >/dev/null 2>&1; then
-    printf '缺少 %s，无法启动 VPS 初始化。\n' "$tool" >&2
+    printf '  [错误] 缺少 %s，无法启动 VPS 初始化。\n' "$tool" >&2
     exit 1
   fi
 done
 
 if ! (: </dev/tty) 2>/dev/null; then
-  printf '需要交互终端，请在 VPS 的 SSH 会话中运行。\n' >&2
+  printf '  [错误] 需要交互终端，请在 VPS 的 SSH 会话中运行。\n' >&2
   exit 1
 fi
 
@@ -35,10 +35,11 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 archive="${tmp_dir}/vps-init.tar.gz"
+printf '  · 正在下载 VPS 初始化脚本…\n' >&2
 curl -fsSL --retry 2 --connect-timeout 15 "${BASE_URL%/}/vps-init.tar.gz" -o "${archive}"
 if [ -n "$ARCHIVE_SHA256" ]; then
   if ! printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | sha256sum -c - >/dev/null; then
-    printf '入口脚本和发布包的 SHA256 校验不一致，请重新运行域名命令。\n' >&2
+    printf '  [错误] 初始化包 SHA256 校验失败，请重新运行域名命令。\n' >&2
     exit 1
   fi
 fi
@@ -46,7 +47,7 @@ tar -xzf "${archive}" -C "${tmp_dir}"
 
 runner="${tmp_dir}/vps-init/runner-init.sh"
 if [ ! -f "${runner}" ]; then
-  printf '初始化包中缺少 runner-init.sh。\n' >&2
+  printf '  [错误] 初始化包中缺少 runner-init.sh。\n' >&2
   exit 1
 fi
 
