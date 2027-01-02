@@ -20,9 +20,6 @@ if ! allow_write "$ssh_config"; then
   [[ "${1:-}" == --with-ufw ]] || exit 0
   exec bash "$SCRIPT_DIR/ufw-init.sh"
 fi
-if [[ "${1:-}" == --with-ufw ]] && ! want_ufw; then
-  set --
-fi
 apt_install sudo adduser iproute2 openssh-client python3 wireguard
 configure_user
 ssh_port="$(configured_port || generate_port)"

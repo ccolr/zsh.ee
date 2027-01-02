@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-want_ufw() {
-  ! package_installed ufw || confirm '已安装 UFW，是否继续配置防火墙规则？'
-}
-
 # 仅处理 INPUT 的指定 ICMP 类型，不改动转发规则和其他控制报文。
 drop_echo() {
   local file="$1" rule="$2" pattern
@@ -18,6 +14,15 @@ drop_echo() {
 
 prepare_ufw() {
   local line_ip line_name
+  if [[ "$VPS_ROLE" == exit ]]; then
+    read_ip line_ip '请输入线路机的公网 IP'
+    read -r -p '请输入线路机名称（用于规则备注）> ' line_name
+    [[ -n "$line_name" && "$line_name" != *"'"* ]] || die '线路机名称无效'
+  fi
+
+  # 先收齐输入，避免重置后停在交互提示上。
+  ufw --force reset
+  rm -f -- "$STATE_DIR/ufw"
   if [[ "$VPS_ROLE" == line ]]; then
     trusted_ip="$peer_ip"
     ufw limit in 62820/udp comment 'WireGuard'
@@ -25,9 +30,6 @@ prepare_ufw() {
     ufw allow 80/tcp
     ufw allow 443/tcp
   else
-    read_ip line_ip '请输入线路机的公网 IP'
-    read -r -p '请输入线路机名称（用于规则备注）> ' line_name
-    [[ -n "$line_name" && "$line_name" != *"'"* ]] || die '线路机名称无效'
     trusted_ip="$line_ip"
     ufw limit in from "$line_ip" to any port 62820 proto udp comment "WireGuard.$line_name"
     ufw limit in on wg0 from "$peer_ip" to "$server_ip" port "$ssh_port" proto tcp comment "ssh.WireGuard.$line_name"

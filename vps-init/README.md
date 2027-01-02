@@ -25,7 +25,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | --- | --- | --- |
 | 1 | locale | 配置 en_US.UTF-8 和 America/Los_Angeles |
 | 2 | SSH 防护 | 选择或创建普通用户，分别询问是否修改两个账户的密码，配置公钥、wg0 和 SSH |
-| 3 | UFW | 使用 SSH 模块的端口添加对应机型的规则，处理 ICMP 并直接启用 |
+| 3 | UFW | 清空旧规则，按机型和 SSH 端口重建规则，处理 ICMP 并启用 |
 | 4 | Fail2ban | 根据 UFW 步骤保存的地址设置白名单，校验并启用 sshd 防护 |
 | 5 | 系统调优 | 在 99-ip-forward.conf 开启 IPv4 转发，将终端交给 tcpfit，由你选择全部选项 |
 | 6 | Realm | 安装并启用服务，端点保持注释，可自行编辑 /etc/realm/config.toml |
@@ -54,7 +54,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 - SSH 使用 `/etc/ssh/sshd_config.d/00-default.conf` 中的随机高位端口，首次生成后复用。脚本会注释 `/etc/ssh/sshd_config` 中的旧端口和模板接管的单值指令，包括重复行和旧别名 `ChallengeResponseAuthentication`、`KeepAlive`。若未加载目标端口，脚本会在主配置开头单独引入 `00-default.conf`，并通过 `sshd -T` 逐项核对模板。
 - `00-default.conf` 按文档启用 `AcceptEnv TERM_PROGRAM`。`/etc/ssh/sshd_config` 中的所有 `AcceptEnv` 行原样保留。
 - 如果 `/etc/ssh/sshd_config` 原有不可变属性 `i`，脚本只在写入或回滚该文件时临时解除，写完立即恢复。写入或自动检查失败时可修正问题后输入 `y` 重试，输入 `n` 或直接回车则回滚退出。检查通过后，完整流程直接添加 UFW 规则、重载 SSH 并启用 UFW，无需手动确认登录。
-- 脚本不会重置原有 UFW 规则。请检查 `ufw status verbose` 中是否有旧的公网放行规则。单独运行 Fail2ban 使用上次 UFW 保存的机型和地址。状态文件位于 `/var/lib/vps-init/`。
+- **编号 3 和 19 每次都会清空原有 UFW 规则，不询问是否保留。** 收齐地址和规则备注后执行 `ufw --force reset`，按下表重建规则并启用。原先额外放行的端口需要自行重新添加。单独运行 Fail2ban 使用上次 UFW 保存的机型和地址。状态文件位于 `/var/lib/vps-init/`。
 
 | 机型 | WireGuard UDP 62820 | 通过 wg0 访问 SSH | 其他新增入站规则 | Fail2ban 额外白名单 |
 | --- | --- | --- | --- | --- |

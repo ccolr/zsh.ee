@@ -10,7 +10,6 @@ source "$SCRIPT_DIR/lib/firewall.sh"
 require_root
 require_role
 ssh_port="$(configured_port)" || die '请先运行 SSH 模块生成端口'
-want_ufw || exit 0
 apt_install iproute2 python3 wireguard ufw
 configure_wg
 prepare_ufw
