@@ -36,7 +36,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | 11 | Starship | 根据 TERM_PROGRAM 切换四套主题 |
 | 12 | sing-box | 安装对应机型的配置模板并配置日志权限，保持停止且禁用自启 |
 | 13 | Xray | 安装对应机型的配置模板并配置日志权限，保持停止且禁用自启 |
-| 14 | Nginx | 安装官方版本和对应机型的模板，保持停止且禁用自启 |
+| 14 | Nginx | 安装官方版本，线路机选择 evacm 或 AniGallery，落地机跳过网站配置，保持停止且禁用自启 |
 | 15 | acme.sh | 安装 cron 和 acme.sh，显示本机公网 IPv4、IPv6，申请并安装证书 |
 | 16 | logrotate | 配置 proxy-core 和 nginx，启用定时任务，强制轮转测试需确认 |
 | 17 | 网络重构 | 仅通过 apt 安装 netplan.io 和 systemd-resolved |
@@ -65,7 +65,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 
 - sing-box 使用 `/etc/sing-box/config.json`，Xray 使用 `/usr/local/etc/xray/config.json`。请手动补全占位符。落地机 Xray 原文中 `routing.rules` 的 `user` 数组首项缺一个双引号，模板第 145 行按原文保留，需要在启动前修正。
 - Nginx 使用官方稳定源。两种机型都安装 `nginx.conf` 和 `stream-conf.d/443-sni.conf`。线路机监听 443，落地机仅将两条外部监听改为 8443。落地机跳过网站配置。
-- 线路机默认将 evacm 版本放在 `/etc/nginx/conf.d/main.conf` 和 `/etc/nginx/snippets/custom.*.conf`。两套完整版本分别保存在 `/etc/nginx/templates/evacm/` 和 `/etc/nginx/templates/AniGallery/`。切换时同时替换 main.conf 和两个 custom 文件，并使 snippets 文件名与模板引用的域名一致。
+- 线路机每次运行 Nginx 模块时都需选择 `1` evacm 或 `2` AniGallery，无默认选项。脚本将所选版本写入 `/etc/nginx/conf.d/main.conf` 和 `/etc/nginx/snippets/` 下的 `custom.eva.cm.conf`、`custom.cco.moe.conf`。两套原始模板均保存在 `/etc/nginx/templates/` 下。启动前请手动补全占位符，确保 snippets 文件名与模板中的引用一致。
 - acme.sh 首次安装会询问邮箱。输入域名后，看到出口地址时请在 Cloudflare 放行并准备 DNS，随后输入 CF_Token 和 CF_Zone_ID。令牌隐藏输入，acme.sh 会为续期保存凭据。每次都会重新申请，成功后直接覆盖 `/etc/nginx/ssl/<域名>/` 下的 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
 - logrotate 按文档使用 `rotate 0`，强制测试会清空代理日志。网络模块只执行软件包安装，软件包自身的安装脚本仍可能改变系统的 DNS 设置。
 
