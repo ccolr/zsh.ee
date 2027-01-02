@@ -25,10 +25,9 @@ die() {
 ask() {
   local question="$1" destination="$2"
   shift 2
-  local LC_ALL=C
   while true; do
     read -r "$@" -p "  ${ui_ask}?${ui_end} $question  " "$destination" || return 1
-    [[ "${!destination}" != *[![:print:]]* ]] && return 0
+    [[ "${!destination}" != *[!\ -~]* ]] && return 0
     warn '请使用英文输入法输入。'
   done
 }
