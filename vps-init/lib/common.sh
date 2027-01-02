@@ -113,7 +113,7 @@ install_config() {
   install -D -m "${mode}" "${source_file}" "${target_file}"
 }
 
-append_managed_block() {
+append_managed_block() (
   local source_file="$1"
   local target_file="$2"
   local block_name="$3"
@@ -126,14 +126,39 @@ append_managed_block() {
     if [[ "$source_file" != - ]]; then
       confirm "覆盖 $target_file 中的 $block_name 配置？" || return 0
     fi
-    sed -i "\\|^${start_marker}$|,\\|^${end_marker}$|d" "${target_file}"
   fi
-  {
-    if [[ -s "$target_file" && -n "$(tail -c 1 "$target_file")" ]]; then
-      printf '\n'
-    fi
-    printf '%s\n' "${start_marker}"
-    cat "${source_file}"
-    printf '%s\n' "${end_marker}"
-  } >> "${target_file}"
-}
+
+  # 原位替换旧段，缺少时追加。只在 .bashrc 段落两侧缺少空行时补齐。
+  local tmp
+  tmp="$(mktemp)"
+  trap 'rm -f -- "$tmp"' EXIT
+  awk -v start="$start_marker" -v stop="$end_marker" -v file="${target_file##*/}" '
+    FILENAME == ARGV[1] { body = body $0 ORS; next }
+    function write_block() {
+      if (file == ".bashrc" && prev ~ /[^[:space:]]/) print ""
+      print start
+      printf "%s", body
+      print stop
+      written = 1
+    }
+    $0 == start { inside = 1; next }
+    inside && $0 == stop {
+      inside = 0
+      if (!written) write_block()
+      after = 1
+      next
+    }
+    inside { next }
+    {
+      if (file == ".bashrc" && after && /[^[:space:]]/) print ""
+      print
+      prev = $0
+      after = 0
+    }
+    END {
+      if (inside) exit 1
+      if (!written) write_block()
+    }
+  ' "$source_file" "$target_file" > "$tmp" || die "无法更新 $target_file 中的 $block_name 配置"
+  cat "$tmp" > "$target_file"
+)
