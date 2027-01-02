@@ -15,16 +15,31 @@ drop_echo() {
 }
 
 prepare_ufw() {
-  local line_ip line_name
+  local line_ip line_name answer source_ip ssh_comment='ssh.WireGuard'
+  local ssh_sources=("$peer_ip")
   if [[ "$VPS_ROLE" == exit ]]; then
     read_ip line_ip '线路机公网 IP'
     ask '线路机名称（用于规则备注）' line_name
     [[ -n "$line_name" && "$line_name" != *"'"* ]] || die '线路机名称无效'
+    ssh_comment+=".$line_name"
   fi
 
   # 先收齐输入，避免重置后停在交互提示上。
+  log "SSH — WireGuard  $peer_ip → $server_ip:$ssh_port"
+  while true; do
+    ask '继续添加 SSH — WireGuard 规则？[y/n]' answer || die '输入中断'
+    case "$answer" in
+      y|Y)
+        read_ip source_ip '下一条规则的来源 WG IPv4' 4
+        ssh_sources+=("$source_ip")
+        log "SSH — WireGuard  $source_ip → $server_ip:$ssh_port"
+        ;;
+      n|N) break ;;
+      *) warn '请输入 y/Y 继续添加，或输入 n/N 结束。' ;;
+    esac
+  done
+
   warn "即将清空 UFW 旧规则，按$(role_name)配置重建。"
-  log "SSH  $peer_ip → $server_ip:$ssh_port  ·  wg0"
   ufw --force reset
   rm -f -- "$STATE_DIR/ufw"
   if [[ "$VPS_ROLE" == line ]]; then
@@ -32,13 +47,14 @@ prepare_ufw() {
     ufw allow 80/tcp
     ufw allow 443/tcp
     ufw limit in 62820/udp comment 'WireGuard'
-    ufw limit in on wg0 from "$peer_ip" to "$server_ip" port "$ssh_port" proto tcp comment 'ssh.WireGuard'
   else
     trusted_ip="$line_ip"
     ufw allow in from "$line_ip" to any port 8443 proto tcp comment "https.$line_name"
     ufw limit in from "$line_ip" to any port 62820 proto udp comment "WireGuard.$line_name"
-    ufw limit in on wg0 from "$peer_ip" to "$server_ip" port "$ssh_port" proto tcp comment "ssh.WireGuard.$line_name"
   fi
+  for source_ip in "${ssh_sources[@]}"; do
+    ufw limit in on wg0 from "$source_ip" to "$server_ip" port "$ssh_port" proto tcp comment "$ssh_comment"
+  done
 
   drop_echo /etc/ufw/before.rules '-A ufw-before-input -p icmp --icmp-type echo-request -j DROP'
   drop_echo /etc/ufw/before6.rules '-A ufw6-before-input -p icmpv6 --icmpv6-type echo-reply -j DROP'

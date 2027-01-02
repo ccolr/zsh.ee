@@ -55,6 +55,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 - `00-default.conf` 按文档启用 `AcceptEnv TERM_PROGRAM`。`/etc/ssh/sshd_config` 中的所有 `AcceptEnv` 行原样保留。
 - 如果 `/etc/ssh/sshd_config` 原有不可变属性 `i`，脚本只在写入或回滚该文件时临时解除，写完立即恢复。写入或自动检查失败时可修正问题后输入 `y` 重试，输入 `n` 或直接回车则回滚退出。检查通过后，完整流程直接添加 UFW 规则、重载 SSH 并启用 UFW，无需手动确认登录。
 - **编号 3 和 19 每次都会清空原有 UFW 规则，不询问是否保留。** 收齐地址和规则备注后执行 `ufw --force reset`，按下表重建规则并启用。原先额外放行的端口需要自行重新添加。单独运行 Fail2ban 使用上次 UFW 保存的机型和地址。状态文件位于 `/var/lib/vps-init/`。
+- 第一条 SSH — WireGuard 规则使用当前对端的 WG 地址。输入 `y` 或 `Y` 可逐条追加来源 WG IPv4，所有规则共用本机 WG 地址、SSH 端口和备注。输入 `n` 或 `N` 后才重建防火墙，其他输入和直接回车都会重新询问。追加的地址只用于 UFW，不改变 Fail2ban 白名单。
 
 | 机型 | WireGuard UDP 62820 | 通过 wg0 访问 SSH | 其他新增入站规则 | Fail2ban 额外白名单 |
 | --- | --- | --- | --- | --- |
