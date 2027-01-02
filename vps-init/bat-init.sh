@@ -8,7 +8,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 require_root
 show_module
 apt_install bat ca-certificates wget
-if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]] && allow_write /usr/local/bin/bat; then
+if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]]; then
   ln -sfn "$(command -v batcat)" /usr/local/bin/bat
 fi
 
@@ -16,7 +16,6 @@ bat_config_dir="$(bat --config-dir)"
 install -d -m 0755 "${bat_config_dir}/themes"
 
 for theme in Latte Frappe Macchiato Mocha; do
-  allow_write "$bat_config_dir/themes/Catppuccin $theme.tmTheme" || continue
   wget -q -O "${bat_config_dir}/themes/Catppuccin ${theme}.tmTheme" \
     "https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20${theme}.tmTheme"
 done

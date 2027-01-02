@@ -29,13 +29,12 @@ install_config "${CONFIG_DIR}/nvim/lua/plugins/startify.lua" "${HOME}/.config/nv
 append_managed_block "${CONFIG_DIR}/nvim/bashrc.sh" "${HOME}/.bashrc" nvim
 
 lazy_path="${XDG_DATA_HOME:-${HOME}/.local/share}/nvim/lazy/lazy.nvim"
-if [[ -d "$lazy_path/.git" ]]; then
-  confirm 'lazy.nvim 已安装，更新并同步插件？' || { skip '插件同步'; exit 0; }
-else
+if [[ ! -d "$lazy_path/.git" ]]; then
   git clone --filter=blob:none --branch=stable \
     https://github.com/folke/lazy.nvim.git "${lazy_path}"
 fi
 
+log "正在同步 Neovim 插件…"
 PATH="/opt/nvim-linux-x86_64/bin:${PATH}" nvim --headless '+Lazy! sync' +qa
 
 done_msg 'Neovim、lazy.nvim 与插件配置已安装到当前用户目录'

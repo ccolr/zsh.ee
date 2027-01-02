@@ -40,10 +40,7 @@ ensure_account() {
 install_proxy_config() {
   local service="$1" target="$2" file
   shift 2
-  if allow_write "$target"; then
-    install -D -m 0640 "$CONFIG_DIR/$service/$VPS_ROLE.json" "$target"
-    chown "root:$service" "$target"
-  fi
+  install -D -m 0640 -o root -g "$service" "$CONFIG_DIR/$service/$VPS_ROLE.json" "$target"
   [[ -d "/var/log/$service" ]] || install -d -o "$service" -g "$service" -m 0750 "/var/log/$service"
   for file in "$@"; do
     [[ ! -e "/var/log/$service/$file" ]] || continue

@@ -18,11 +18,6 @@ if [[ -d /etc/ssh/sshd_config.d ]]; then
   find /etc/ssh/sshd_config.d -mindepth 1 -maxdepth 1 ! -name '00-default.conf' \( -type f -o -type l \) -delete
 fi
 sshd -t
-if ! allow_write "$ssh_config"; then
-  skip "保留 SSH 配置，不修改账户和公钥。"
-  [[ "${1:-}" == --with-ufw ]] || exit 0
-  exec bash "$SCRIPT_DIR/ufw-init.sh"
-fi
 apt_install sudo adduser iproute2 openssh-client python3 wireguard
 configure_user
 ssh_port="$(configured_port || generate_port)"

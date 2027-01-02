@@ -11,6 +11,7 @@ require_role
 apt_install ca-certificates curl
 if command -v sing-box >/dev/null; then
   skip 'sing-box 已安装'
+  disable_service sing-box
 else
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf -- "$tmp_dir"' EXIT

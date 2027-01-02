@@ -15,7 +15,7 @@ curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 19
 
 Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发布的文件。原入口 `https://zsh.ee/vps-init/main-init.sh` 仍可用。交互输入由当前终端提供，无需手动上传文件。
 
-再次执行时，已安装的软件包和程序跳过安装。同名配置文件和已有的终端配置块会询问是否覆盖。两个账号的密码分别询问是否修改。输入 y 确认，直接回车保留原设置。
+再次执行时，已安装的软件包和程序跳过安装。**所选模块的同名配置文件、规则和终端配置块直接替换，不再询问。** 手动修改过的 Realm、sing-box、Xray 和 Nginx 配置也会被相应模板覆盖。两个账号的密码仍分别询问是否修改，直接回车保留原密码。
 
 ## 完整流程
 
@@ -25,7 +25,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | --- | --- | --- |
 | 1 | locale | 配置 en_US.UTF-8 和 America/Los_Angeles |
 | 2 | SSH 防护 | 选择或创建普通用户，分别询问是否修改两个账户的密码，配置公钥、wg0 和 SSH |
-| 3 | UFW | 清空旧规则，按机型和 SSH 端口重建规则，处理 ICMP 并启用 |
+| 3 | UFW | 单独运行时先重建 wg0。清空旧规则，按机型和 SSH 端口重建规则，处理 ICMP 并启用 |
 | 4 | Fail2ban | 根据 UFW 步骤保存的地址设置白名单，校验并启用 sshd 防护 |
 | 5 | 系统调优 | 在 99-ip-forward.conf 开启 IPv4 转发，将终端交给 tcpfit，由你选择全部选项 |
 | 6 | Realm | 安装并启用服务，端点保持注释，可自行编辑 /etc/realm/config.toml |
@@ -47,10 +47,10 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 
 ## 登录与防火墙
 
-- SSH 模块在首次检查前直接删除 `/etc/ssh/sshd_config.d/` 下除 `00-default.conf` 外的普通文件和符号链接，包括隐藏文件和备份文件。不会进入子目录。即使选择保留 `00-default.conf` 或后续切换失败，已删除的文件也不会恢复。
-- 保留已有的 `00-default.conf` 时跳过 SSH 模块的用户、密码和公钥设置。普通用户按本地 UID 范围和登录 shell 筛选。只有一个时直接复用，有多个时选择一个，没有时提示创建，默认名为 `otmno`。仅在确认后调用系统 `passwd` 修改相应密码。需要时可加入 sudo 组。
+- SSH 模块在首次检查前直接删除 `/etc/ssh/sshd_config.d/` 下除 `00-default.conf` 外的普通文件和符号链接，包括隐藏文件和备份文件。不会进入子目录。随后自动更新 `00-default.conf`，切换失败时回滚 SSH 主配置和该文件。已删除的其他文件不会恢复。
+- 普通用户按本地 UID 范围和登录 shell 筛选。只有一个时直接复用，有多个时选择一个，没有时提示创建，默认名为 `otmno`。仅在确认后调用系统 `passwd` 修改相应密码。需要时可加入 sudo 组。
 - 请在本地准备 SSH 密钥。没有有效公钥时需粘贴一行公钥。脚本只需要 SSH 和 WireGuard 的公钥，请勿输入私钥。Ghostty terminfo 和本地 SSH 的 `SendEnv TERM_PROGRAM` 自行处理。
-- 初次配置 wg0 时生成并显示服务端公钥，按提示输入对端公钥和地址。若要主动连接其他服务器，可以继续添加 Peer。已有 `/etc/wireguard/wg0.conf` 默认保留，确认覆盖后会重启 wg0，可能中断当前 WG 连接。保留配置时直接读取 wg0 上的本机地址和对端地址，只询问无法唯一确定的地址。
+- **编号 2、3、19 都会重建 `/etc/wireguard/wg0.conf` 并重启 wg0，可能中断当前 WG 连接。** 完整流程只配置一次。复用已有服务端私钥，缺少时才生成。请重新输入地址、对端公钥和所有需要保留的额外 Peer。
 - SSH 使用 `/etc/ssh/sshd_config.d/00-default.conf` 中的随机高位端口，首次生成后复用。脚本会注释 `/etc/ssh/sshd_config` 中的旧端口和模板接管的单值指令，包括重复行和旧别名 `ChallengeResponseAuthentication`、`KeepAlive`。若未加载目标端口，脚本会在主配置开头单独引入 `00-default.conf`，并通过 `sshd -T` 逐项核对模板。
 - `00-default.conf` 按文档启用 `AcceptEnv TERM_PROGRAM`。`/etc/ssh/sshd_config` 中的所有 `AcceptEnv` 行原样保留。
 - 如果 `/etc/ssh/sshd_config` 原有不可变属性 `i`，脚本只在写入或回滚该文件时临时解除，写完立即恢复。写入或自动检查失败时可修正问题后输入 `y` 重试，输入 `n` 或直接回车则回滚退出。检查通过后，完整流程直接添加 UFW 规则、重载 SSH 并启用 UFW，无需手动确认登录。
@@ -66,9 +66,9 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 - sing-box 使用 `/etc/sing-box/config.json`，Xray 使用 `/usr/local/etc/xray/config.json`。请手动补全占位符。落地机 Xray 原文中 `routing.rules` 的 `user` 数组首项缺一个双引号，模板第 145 行按原文保留，需要在启动前修正。
 - Nginx 使用官方稳定源。两种机型都安装 `nginx.conf` 和 `stream-conf.d/443-sni.conf`。线路机监听 443，落地机仅将两条外部监听改为 8443。落地机跳过网站配置。
 - 线路机默认将 evacm 版本放在 `/etc/nginx/conf.d/main.conf` 和 `/etc/nginx/snippets/custom.*.conf`。两套完整版本分别保存在 `/etc/nginx/templates/evacm/` 和 `/etc/nginx/templates/AniGallery/`。切换时同时替换 main.conf 和两个 custom 文件，并使 snippets 文件名与模板引用的域名一致。
-- 输入域名后先检查是否已有证书，确认申请后才继续。acme.sh 首次安装会询问邮箱。看到出口地址后，请在 Cloudflare 放行并准备 DNS，随后输入 CF_Token 和 CF_Zone_ID。令牌隐藏输入，acme.sh 会为续期保存凭据。证书放在 `/etc/nginx/ssl/<域名>/` 下，分别为 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
+- acme.sh 首次安装会询问邮箱。输入域名后，看到出口地址时请在 Cloudflare 放行并准备 DNS，随后输入 CF_Token 和 CF_Zone_ID。令牌隐藏输入，acme.sh 会为续期保存凭据。每次都会重新申请，成功后直接覆盖 `/etc/nginx/ssl/<域名>/` 下的 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
 - logrotate 按文档使用 `rotate 0`，强制测试会清空代理日志。网络模块只执行软件包安装，软件包自身的安装脚本仍可能改变系统的 DNS 设置。
 
 ## 终端配置同步
 
-完整流程最后以普通用户身份解包 `/root/.config`，同步其实际主组，保留目标目录内其他文件。请留意 root 的整个配置目录都会复制，包括可能存在的凭据。仅向普通用户的 `.bashrc` 同步 nvim、starship、bat 和 fzf 的管理块，并同步 `.profile` 的 fzf 配置。其他内容保留，重新登录后生效。
+完整流程最后以普通用户身份解包 `/root/.config`，直接覆盖同名文件，设置为该用户的主组，保留目标目录内其他文件。请留意 root 的整个配置目录都会复制，包括可能存在的凭据。仅向普通用户的 `.bashrc` 同步 nvim、starship、bat 和 fzf 的管理块，并同步 `.profile` 的 fzf 配置。已有配置块原位替换，缺少时追加。其他内容保留，重新登录后生效。

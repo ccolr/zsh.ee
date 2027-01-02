@@ -4,8 +4,10 @@
 drop_echo() {
   local file="$1" rule="$2" pattern
   pattern="${rule% -j DROP}"
-  if grep -Fq -- "$pattern -j " "$file"; then
-    sed -i "s|^$pattern -j ACCEPT.*$|$rule|" "$file"
+  if grep -q "^$pattern -j " "$file"; then
+    # 原位替换第一条匹配规则，移除后续同类重复项。
+    sed -i -e "0,/^$pattern -j /{s|^$pattern -j .*$|$rule|;b;}" \
+           -e "/^$pattern -j /d" "$file"
   else
     sed -i "0,/^-A /s|^-A |$rule\\n-A |" "$file"
   fi

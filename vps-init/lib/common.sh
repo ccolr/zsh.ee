@@ -100,16 +100,11 @@ apt_install() {
   DEBIAN_FRONTEND=noninteractive quiet_apt install -y "$@"
 }
 
-allow_write() {
-  [[ ! -e "$1" && ! -L "$1" ]] || confirm "覆盖已有文件 $1？"
-}
-
 install_config() {
   local source_file="$1"
   local target_file="$2"
   local mode="${3:-0644}"
 
-  allow_write "$target_file" || return 0
   install -D -m "${mode}" "${source_file}" "${target_file}"
 }
 
@@ -123,9 +118,6 @@ append_managed_block() (
   [[ -e "$target_file" ]] || touch "$target_file"
   if grep -Fqx "$start_marker" "$target_file"; then
     grep -Fqx "$end_marker" "$target_file" || die "$target_file 中存在未闭合的 $block_name 配置块"
-    if [[ "$source_file" != - ]]; then
-      confirm "覆盖 $target_file 中的 $block_name 配置？" || return 0
-    fi
   fi
 
   # 原位替换旧段，缺少时追加。只在 .bashrc 段落两侧缺少空行时补齐。

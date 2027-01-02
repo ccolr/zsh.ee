@@ -22,10 +22,6 @@ choose_domain() {
   [[ "$domain" =~ ^(\*\.)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$domain" != *..* && "$domain" != *. ]] ||
     die '域名格式错误'
   ssl_dir="/etc/nginx/ssl/$domain"
-
-  if [[ -e "$ssl_dir/cert.pem" || -e "$ssl_dir/key.pem" || -e "$ssl_dir/fullchain.pem" ]]; then
-    confirm "$domain 已有证书文件，是否重新申请并覆盖？"
-  fi
 }
 
 issue_certificate() (
@@ -49,10 +45,7 @@ issue_certificate() (
 require_root
 show_module
 acme=/root/.acme.sh/acme.sh
-if [[ -x "$acme" ]]; then
-  confirm 'acme.sh 已安装，继续申请证书？' || { skip '证书申请'; exit 0; }
-fi
-choose_domain || { skip "保留 $domain 的原证书"; exit 0; }
+choose_domain
 apt_install ca-certificates cron curl python3
 systemctl enable --now cron
 if [[ ! -x "$acme" ]]; then
@@ -68,6 +61,7 @@ log "公网 IPv4  $(public_ip 4)"
 log "公网 IPv6  $(public_ip 6)"
 issue_certificate
 while confirm '是否为其他域名申请证书？'; do
-  if choose_domain; then issue_certificate; fi
+  choose_domain
+  issue_certificate
 done
 "$acme" --list

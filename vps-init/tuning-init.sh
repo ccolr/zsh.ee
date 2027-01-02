@@ -7,10 +7,8 @@ source "$SCRIPT_DIR/lib/common.sh"
 require_root
 show_module
 apt_install ca-certificates curl procps
-if allow_write /etc/sysctl.d/99-ip-forward.conf; then
-  install -D -m 0644 "$CONFIG_DIR/sysctl/99-ip-forward.conf" /etc/sysctl.d/99-ip-forward.conf
-  sysctl -p /etc/sysctl.d/99-ip-forward.conf
-fi
+install_config "$CONFIG_DIR/sysctl/99-ip-forward.conf" /etc/sysctl.d/99-ip-forward.conf
+sysctl -p /etc/sysctl.d/99-ip-forward.conf
 
 confirm '进入 tcpfit 手动调优？' || { skip 'tcpfit'; exit 0; }
 [[ -t 0 ]] || die '请在交互终端运行 tcpfit，自行输入并选择选项。'

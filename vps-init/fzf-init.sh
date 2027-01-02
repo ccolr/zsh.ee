@@ -9,10 +9,10 @@ require_root
 show_module
 apt_install bat ca-certificates curl fd-find git tree tmux
 
-if [[ ! /usr/local/bin/fd -ef "$(command -v fdfind)" ]] && allow_write /usr/local/bin/fd; then
+if [[ ! /usr/local/bin/fd -ef "$(command -v fdfind)" ]]; then
   ln -sfn "$(command -v fdfind)" /usr/local/bin/fd
 fi
-if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]] && allow_write /usr/local/bin/bat; then
+if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]]; then
   ln -sfn "$(command -v batcat)" /usr/local/bin/bat
 fi
 
