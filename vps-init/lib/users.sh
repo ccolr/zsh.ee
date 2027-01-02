@@ -16,7 +16,7 @@ select_user() {
   case "${#users[@]}" in
     0)
       [[ "${1:-}" == create ]] || die '没有可同步的普通用户，请先运行 SSH 模块。'
-      ask '新建普通用户，用户名 [otmno]' login_user
+      ask '请输入新用户的用户名（直接回车使用 otmno）' login_user || die '输入中断'
       login_user="${login_user:-otmno}"
       [[ "$login_user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die '用户名格式无效'
       adduser "$login_user"
