@@ -54,7 +54,7 @@ write_sshd_main() {
 }
 
 prepare_sshd_main() {
-  local work="$1" settings
+  local work="$1"
   # 主配置中的旧端口和单值指令交给模板管理。保留所有 AcceptEnv 行。
   awk '
     function keyword(line) {
@@ -76,13 +76,6 @@ prepare_sshd_main() {
   if ! cmp -s "$sshd_main" "$work/main.next"; then
     write_sshd_main "$work/main.next"
     log "已注释 $sshd_main 中由 $ssh_config 接管的端口和单值指令"
-  fi
-
-  # 实际未加载本次端口时，只引入自己的文件，不启用目录内其他片段。
-  if settings="$(sshd -T)" && ! grep -Fxq "port $ssh_port" <<< "$settings"; then
-    log "在 $sshd_main 首行补入 Include $ssh_config"
-    { printf 'Include %s\n' "$ssh_config"; cat "$work/main.next"; } > "$work/main.include"
-    write_sshd_main "$work/main.include"
   fi
 }
 
@@ -113,7 +106,7 @@ check_sshd() {
       sub(/[[:space:]]*=[[:space:]]*/, " ")
       key=tolower($1)
       if (key!="port" && !((key, $2) in active)) {
-        printf "sshd 未应用 %s %s，请检查其他配置片段和 Include 顺序。\n", $1, $2
+        printf "sshd 未应用 %s %s，请检查 SSH 配置。\n", $1, $2
         failed=1
       }
     }

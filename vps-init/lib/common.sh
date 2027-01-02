@@ -60,7 +60,7 @@ require_root() {
 
 require_apt() {
   if ! command -v apt-get >/dev/null 2>&1; then
-    die '仅支持使用 apt 的 Debian 或 Ubuntu 系统。'
+    die '未找到 apt-get，请在 Debian 系统上运行。'
   fi
 }
 

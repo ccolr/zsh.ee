@@ -15,7 +15,7 @@ curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 19
 
 Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发布的文件。原入口 `https://zsh.ee/vps-init/main-init.sh` 仍可用。交互输入由当前终端提供，无需手动上传文件。
 
-再次执行时，已安装的软件包和程序跳过安装。**所选模块的同名配置文件、规则和终端配置块直接替换，不再询问。** 手动修改过的 Realm、sing-box、Xray 和 Nginx 配置也会被相应模板覆盖。两个账号的密码仍分别询问是否修改，直接回车保留原密码。
+再次执行时，已安装的软件包和程序跳过安装。**所选模块的同名配置文件、规则和终端配置块直接替换，不再询问。** 手动修改过的 Realm、sing-box、Xray 和 Nginx 配置也会被相应模板覆盖。新建普通用户时由 `adduser` 提示设置密码。已有普通用户和 root 仍分别询问是否修改密码。
 
 ## 完整流程
 
@@ -24,7 +24,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | 编号 | 模块 | 自动执行的操作 |
 | --- | --- | --- |
 | 1 | locale | 配置 en_US.UTF-8 和 America/Los_Angeles |
-| 2 | SSH 防护 | 选择或创建普通用户，分别询问是否修改两个账户的密码，配置公钥、wg0 和 SSH |
+| 2 | SSH 防护 | 选择或创建普通用户，新用户创建时设置密码，已有账户可选改密，配置公钥、wg0 和 SSH |
 | 3 | UFW | 单独运行时先重建 wg0。清空旧规则，按机型和 SSH 端口重建规则，处理 ICMP 并启用 |
 | 4 | Fail2ban | 根据 UFW 步骤保存的地址设置白名单，校验并启用 sshd 防护 |
 | 5 | 系统调优 | 开启 IPv4 转发，选择 tcpfit 自动调优或按文档写入手动调优参数 |
@@ -34,9 +34,9 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 | 9 | fzf | 安装 fzf、fd、tree、bat，配置 Bash 集成 |
 | 10 | bat 主题 | 安装四套 Catppuccin 主题，重建缓存并配置主题切换 |
 | 11 | Starship | 根据 TERM_PROGRAM 切换四套主题 |
-| 12 | sing-box | 安装对应机型的配置模板并配置日志权限，保持停止且禁用自启 |
-| 13 | Xray | 安装对应机型的配置模板并配置日志权限，保持停止且禁用自启 |
-| 14 | Nginx | 安装官方版本，线路机选择 evacm 或 AniGallery，落地机跳过网站配置，保持停止且禁用自启 |
+| 12 | sing-box | 运行官方安装脚本，写入对应机型的配置模板并设置日志权限 |
+| 13 | Xray | 运行官方安装脚本，写入对应机型的配置模板并设置日志权限 |
+| 14 | Nginx | 确认候选版本来自 nginx.org 后安装，线路机选择 evacm 或 AniGallery，落地机跳过网站配置 |
 | 15 | acme.sh | 安装 cron 和 acme.sh，显示本机公网 IPv4、IPv6，申请并安装证书 |
 | 16 | logrotate | 配置 proxy-core 和 nginx，启用定时任务，强制轮转测试需确认 |
 | 17 | 网络重构 | 仅通过 apt 安装 netplan.io 和 systemd-resolved |
@@ -48,10 +48,10 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 ## 登录与防火墙
 
 - SSH 模块在首次检查前直接删除 `/etc/ssh/sshd_config.d/` 下除 `00-default.conf` 外的普通文件和符号链接，包括隐藏文件和备份文件。不会进入子目录。随后自动更新 `00-default.conf`，切换失败时回滚 SSH 主配置和该文件。已删除的其他文件不会恢复。
-- 普通用户按本地 UID 范围和登录 shell 筛选。只有一个时直接复用，有多个时选择一个，没有时提示创建，默认名为 `otmno`。仅在确认后调用系统 `passwd` 修改相应密码。需要时可加入 sudo 组。
+- 普通用户按本地 UID 范围和登录 shell 筛选。只有一个时直接复用，有多个时选择一个，没有时提示创建，默认名为 `otmno`。创建时直接运行 `adduser` 设置密码，不重复询问。已有普通用户和 root 仅在确认后运行 `passwd`。需要时可加入 sudo 组。
 - 请在本地准备 SSH 密钥。没有有效公钥时需粘贴一行公钥。脚本只需要 SSH 和 WireGuard 的公钥，请勿输入私钥。Ghostty terminfo 和本地 SSH 的 `SendEnv TERM_PROGRAM` 自行处理。
 - **编号 2、3、19 都会重建 `/etc/wireguard/wg0.conf` 并重启 wg0，可能中断当前 WG 连接。** 完整流程只配置一次。复用已有服务端私钥，缺少时才生成。请重新输入地址、对端公钥和所有需要保留的额外 Peer。
-- SSH 使用 `/etc/ssh/sshd_config.d/00-default.conf` 中的随机高位端口，首次生成后复用。脚本会注释 `/etc/ssh/sshd_config` 中的旧端口和模板接管的单值指令，包括重复行和旧别名 `ChallengeResponseAuthentication`、`KeepAlive`。若未加载目标端口，脚本会在主配置开头单独引入 `00-default.conf`，并通过 `sshd -T` 逐项核对模板。
+- SSH 使用 `/etc/ssh/sshd_config.d/00-default.conf` 中的随机高位端口，首次生成后复用。脚本会注释 `/etc/ssh/sshd_config` 中的旧端口和模板接管的单值指令，包括重复行和旧别名 `ChallengeResponseAuthentication`、`KeepAlive`。脚本保留原有的 `Include` 行，通过 `sshd -T` 核对实际配置。
 - `00-default.conf` 按文档启用 `AcceptEnv TERM_PROGRAM`。`/etc/ssh/sshd_config` 中的所有 `AcceptEnv` 行原样保留。
 - 如果 `/etc/ssh/sshd_config` 原有不可变属性 `i`，脚本只在写入或回滚该文件时临时解除，写完立即恢复。写入或自动检查失败时可修正问题后输入 `y` 重试，输入 `n` 或直接回车则回滚退出。检查通过后，完整流程直接添加 UFW 规则、重载 SSH 并启用 UFW，无需手动确认登录。
 - **编号 3 和 19 每次都会清空原有 UFW 规则，不询问是否保留。** 收齐地址和规则备注后执行 `ufw --force reset`，按下表重建规则并启用。原先额外放行的端口需要自行重新添加。单独运行 Fail2ban 使用上次 UFW 保存的机型和地址。状态文件位于 `/var/lib/vps-init/`。
@@ -70,8 +70,10 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 
 ## 手动完成服务配置
 
+sing-box、Xray 和 Nginx 的安装后状态由官方安装脚本或软件包决定。初始化脚本不会额外操作这三个服务，也不会覆盖官方服务文件。已经安装的程序继续跳过安装，仍会写入所选机型的配置模板。
+
 - sing-box 使用 `/etc/sing-box/config.json`，Xray 使用 `/usr/local/etc/xray/config.json`。请手动补全占位符。落地机 Xray 原文中 `routing.rules` 的 `user` 数组首项缺一个双引号，模板第 145 行按原文保留，需要在启动前修正。
-- Nginx 使用官方稳定源。两种机型都安装 `nginx.conf` 和 `stream-conf.d/443-sni.conf`。线路机监听 443，落地机仅将两条外部监听改为 8443。落地机跳过网站配置。
+- Nginx 仅配置 Debian 12 和 13 的 nginx.org 官方稳定源。首次安装前显示 `apt-cache policy nginx`，确认后才安装。选择否会跳过当前模块。两种机型都安装 `nginx.conf` 和 `stream-conf.d/443-sni.conf`。线路机监听 443，落地机仅将两条外部监听改为 8443。落地机跳过网站配置。
 - 线路机每次运行 Nginx 模块时都需选择 `1` evacm 或 `2` AniGallery，无默认选项。脚本将所选版本写入 `/etc/nginx/conf.d/main.conf` 和 `/etc/nginx/snippets/` 下的 `custom.eva.cm.conf`、`custom.cco.moe.conf`。两套原始模板均保存在 `/etc/nginx/templates/` 下。启动前请手动补全占位符，确保 snippets 文件名与模板中的引用一致。
 - acme.sh 首次安装会询问邮箱。输入域名后，看到出口地址时请在 Cloudflare 放行并准备 DNS，随后输入 CF_Token 和 CF_Zone_ID。令牌隐藏输入，acme.sh 会为续期保存凭据。每次都会重新申请，成功后直接覆盖 `/etc/nginx/ssl/<域名>/` 下的 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
 - logrotate 按文档使用 `rotate 0`，强制测试会清空代理日志。网络模块只执行软件包安装，软件包自身的安装脚本仍可能改变系统的 DNS 设置。

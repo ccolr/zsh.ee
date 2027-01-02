@@ -1,6 +1,6 @@
 # zsh.ee
 
-[VPS 初始化脚本](vps-init/README.md) 适用于使用 apt 和 systemd 的 x86_64 VPS。完整流程按 Debian 12、13 编写，Nginx 也支持 Ubuntu 官方软件源对应的发行版。需要已有的 OpenSSH 服务和交互终端。
+[VPS 初始化脚本](vps-init/README.md) 适用于使用 apt 和 systemd 的 x86_64 VPS。完整流程按 Debian 12 和 13 编写。需要已有的 OpenSSH 服务和交互终端。
 
 ## 快速开始
 
@@ -20,7 +20,7 @@ curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 19
 
 Vercel 构建时自动打包。入口脚本从同一域名自动下载发布包，核对 SHA256 后解压到临时目录，通过 `/dev/tty` 读取交互输入，退出时清理临时目录。无需手动上传文件到 VPS。原入口 `https://zsh.ee/vps-init/main-init.sh` 仍然可用。
 
-[模块清单和手动配置说明](vps-init/README.md) 包含两种机型的访问规则、服务状态和模板位置。sing-box、Xray、Nginx 都留待手动配置和启动。
+[模块清单和手动配置说明](vps-init/README.md) 包含两种机型的访问规则、服务状态和模板位置。sing-box、Xray、Nginx 由官方安装器或软件包决定安装后的服务状态，初始化脚本不额外操作这三个服务。
 
 ## 本地校验
 

@@ -19,11 +19,8 @@ select_user() {
       ask '新建普通用户，用户名 [otmno]' login_user
       login_user="${login_user:-otmno}"
       [[ "$login_user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die '用户名格式无效'
-      if adduser --help 2>&1 | grep -F -- '--comment' >/dev/null; then
-        adduser --disabled-password --comment '' "$login_user"
-      else
-        adduser --disabled-password --gecos '' "$login_user"
-      fi
+      adduser "$login_user"
+      created_user=1
       ;;
     1) login_user="${users[0]}" ;;
     *)
@@ -46,14 +43,14 @@ as_user() {
 }
 
 configure_user() {
-  local key
+  local key created_user=0
   log "用户与密码"
   select_user create
   if ! id -nG "$login_user" | tr ' ' '\n' | grep -qx sudo &&
       confirm "是否将 $login_user 加入 sudo 组？"; then
     usermod -aG sudo "$login_user"
   fi
-  if confirm "是否修改 $login_user 的密码？"; then passwd "$login_user"; fi
+  if (( ! created_user )) && confirm "是否修改 $login_user 的密码？"; then passwd "$login_user"; fi
   if confirm '是否修改 root 的密码？'; then passwd root; fi
 
   as_user bash -ec '

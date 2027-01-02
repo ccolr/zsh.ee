@@ -12,10 +12,7 @@ apt_install ca-certificates curl
 if command -v starship >/dev/null; then
   skip "Starship 程序已安装"
 else
-  tmp_dir="$(mktemp -d)"
-  trap 'rm -rf -- "${tmp_dir}"' EXIT
-  curl -fsSL https://starship.rs/install.sh -o "${tmp_dir}/install.sh"
-  sh "${tmp_dir}/install.sh" --yes
+  curl -sS https://starship.rs/install.sh | sh
 fi
 
 install_config "${CONFIG_DIR}/starship/apple.toml" "${HOME}/.config/starship/apple.toml"

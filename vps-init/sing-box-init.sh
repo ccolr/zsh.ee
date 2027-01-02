@@ -3,20 +3,22 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
-source "$SCRIPT_DIR/lib/services.sh"
 
 require_root
 show_module
 require_role
-apt_install ca-certificates curl
 if command -v sing-box >/dev/null; then
   skip 'sing-box 已安装'
-  disable_service sing-box
 else
-  tmp_dir="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp_dir"' EXIT
-  curl -fsSL https://sing-box.app/install.sh -o "$tmp_dir/install.sh"
-  install_stopped sing-box sh "$tmp_dir/install.sh"
+  apt_install ca-certificates curl sudo
+  sudo curl -fsSL https://sing-box.app/install.sh | sh
 fi
-ensure_account sing-box
-install_proxy_config sing-box /etc/sing-box/config.json sing-box.log
+
+mkdir -p /etc/sing-box
+cat "$CONFIG_DIR/sing-box/$VPS_ROLE.json" > /etc/sing-box/config.json
+mkdir -p /var/log/sing-box
+touch /var/log/sing-box/sing-box.log
+chown -R sing-box:sing-box /var/log/sing-box
+chmod 750 /var/log/sing-box
+chmod 640 /var/log/sing-box/sing-box.log
+done_msg 'sing-box 配置和日志已写入'

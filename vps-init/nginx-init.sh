@@ -3,15 +3,14 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
-source "$SCRIPT_DIR/lib/services.sh"
 
 require_root
 show_module
 require_role
 source /etc/os-release
 case "$ID:${VERSION_CODENAME:-}" in
-  debian:bookworm|debian:trixie|ubuntu:*) ;;
-  *) die 'Nginx 官方源仅配置 Debian 12/13 和 Ubuntu' ;;
+  debian:bookworm|debian:trixie) ;;
+  *) die 'Nginx 官方源仅配置 Debian 12 和 13。' ;;
 esac
 
 if [[ "$VPS_ROLE" == line ]]; then
@@ -29,24 +28,18 @@ fi
 apt_install ca-certificates curl
 if package_installed nginx; then
   skip 'Nginx 已安装'
-  disable_service nginx
 else
-  repo="https://nginx.org/packages/$ID"
+  repo="https://nginx.org/packages/debian"
   curl -fsSL https://nginx.org/keys/nginx_signing.key -o /usr/share/keyrings/nginx.asc
   chmod 0644 /usr/share/keyrings/nginx.asc
   printf 'deb [signed-by=/usr/share/keyrings/nginx.asc] %s %s nginx\n' \
     "$repo" "$VERSION_CODENAME" > /etc/apt/sources.list.d/nginx.list
-  printf 'Package: nginx\nPin: origin nginx.org\nPin-Priority: 900\n' > /etc/apt/preferences.d/99nginx
   log '正在更新 Nginx 官方源…'
   quiet_apt update
   VPS_INIT_APT_UPDATED=1
-  policy="$(LC_ALL=C apt-cache policy nginx)"
-  candidate="$(awk '$1=="Candidate:" {print $2}' <<< "$policy")"
-  apt-cache madison nginx | awk -v version="$candidate" -v repo="$repo" '
-    $3 == version && $5 == repo {found=1} END {exit !found}
-  ' || die 'nginx 候选版本不在官方源，已停止安装'
-  log "正在安装 Nginx $candidate  ·  $repo"
-  install_stopped nginx apt_install -o Dpkg::Options::=--force-confold "nginx=$candidate"
+  apt-cache policy nginx
+  confirm '确认候选版本来自 nginx.org，继续安装 Nginx？' || { skip 'Nginx 安装和配置'; exit 0; }
+  apt_install -o Dpkg::Options::=--force-confold nginx
 fi
 if [[ -f /etc/nginx/conf.d/default.conf || -L /etc/nginx/conf.d/default.conf ]]; then
   mv -fT /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled
