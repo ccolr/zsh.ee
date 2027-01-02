@@ -29,15 +29,15 @@ prepare_ufw() {
   rm -f -- "$STATE_DIR/ufw"
   if [[ "$VPS_ROLE" == line ]]; then
     trusted_ip="$peer_ip"
-    ufw limit in 62820/udp comment 'WireGuard'
-    ufw limit in on wg0 from "$peer_ip" to "$server_ip" port "$ssh_port" proto tcp comment 'ssh.WireGuard'
     ufw allow 80/tcp
     ufw allow 443/tcp
+    ufw limit in 62820/udp comment 'WireGuard'
+    ufw limit in on wg0 from "$peer_ip" to "$server_ip" port "$ssh_port" proto tcp comment 'ssh.WireGuard'
   else
     trusted_ip="$line_ip"
+    ufw allow in from "$line_ip" to any port 8443 proto tcp comment "https.$line_name"
     ufw limit in from "$line_ip" to any port 62820 proto udp comment "WireGuard.$line_name"
     ufw limit in on wg0 from "$peer_ip" to "$server_ip" port "$ssh_port" proto tcp comment "ssh.WireGuard.$line_name"
-    ufw allow in from "$line_ip" to any port 8443 proto tcp comment "https.$line_name"
   fi
 
   drop_echo /etc/ufw/before.rules '-A ufw-before-input -p icmp --icmp-type echo-request -j DROP'
