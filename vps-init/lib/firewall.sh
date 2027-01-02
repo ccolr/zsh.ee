@@ -23,14 +23,7 @@ prepare_ufw() {
     ssh_comment+=".$line_name"
   fi
 
-  # 先收齐输入，避免重置后停在交互提示上。
-  log "SSH — WireGuard  $peer_ip → $server_ip:$ssh_port"
-  while confirm '继续添加 SSH — WireGuard 规则？'; do
-    read_ip source_ip '下一条规则的来源 WG IPv4' 4 "$server_ip" "${ssh_sources[@]}"
-    ssh_sources+=("$source_ip")
-    log "SSH — WireGuard  $source_ip → $server_ip:$ssh_port"
-  done
-
+  log "SSH — WireGuard  ${ssh_sources[*]} → $server_ip:$ssh_port"
   warn "即将清空 UFW 旧规则，按$(role_name)配置重建。"
   ufw --force reset
   if [[ "$VPS_ROLE" == line ]]; then

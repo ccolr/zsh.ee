@@ -6,11 +6,10 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/module.sh" wireguard
 source "$SCRIPT_DIR/lib/wireguard.sh"
 
 require_role
-config=/etc/wireguard/wg0.conf
 mode=2
-if [[ -f "$config" ]]; then
+if [[ -f "$wg_config" ]]; then
   warn '以下 wg0.conf 含私钥，请勿分享终端输出。'
-  cat "$config"
+  cat "$wg_config"
   printf '\n  1  保留      2  覆盖      3  追加 Peer\n'
   while true; do
     ask '选择 WireGuard 配置方式' mode || die '输入中断'
@@ -22,7 +21,7 @@ if [[ -f "$config" ]]; then
 fi
 
 if [[ "$mode" == 1 ]]; then
-  skip "保留 $config"
+  skip "保留 $wg_config"
 else
   apt_install wireguard python3
   used_keys=()
