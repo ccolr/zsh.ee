@@ -2,10 +2,8 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
 require_role
 source /etc/os-release
 case "$ID:${VERSION_CODENAME:-}" in
@@ -18,17 +16,17 @@ if [[ "$VPS_ROLE" == line ]]; then
   while true; do
     ask '选择 Nginx 网站配置' choice || die '输入中断'
     case "$choice" in
-      1|evacm) selected_site=evacm; break ;;
-      2|AniGallery) selected_site=AniGallery; break ;;
+      1) selected_site=evacm; break ;;
+      2) selected_site=AniGallery; break ;;
       *) warn '请输入 1 或 2。' ;;
     esac
   done
 fi
 
-apt_install ca-certificates curl
 if package_installed nginx; then
   skip 'Nginx 已安装'
 else
+  apt_install ca-certificates curl
   repo="https://nginx.org/packages/debian"
   curl -fsSL https://nginx.org/keys/nginx_signing.key -o /usr/share/keyrings/nginx.asc
   chmod 0644 /usr/share/keyrings/nginx.asc
@@ -41,9 +39,7 @@ else
   confirm '确认候选版本来自 nginx.org，继续安装 Nginx？' || { skip 'Nginx 安装和配置'; exit 0; }
   apt_install -o Dpkg::Options::=--force-confold nginx
 fi
-if [[ -f /etc/nginx/conf.d/default.conf || -L /etc/nginx/conf.d/default.conf ]]; then
-  mv -fT /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled
-fi
+rm -f /etc/nginx/conf.d/default.conf
 
 src="$CONFIG_DIR/nginx"
 install_config "$src/nginx.conf" /etc/nginx/nginx.conf
@@ -58,16 +54,10 @@ fi
 if [[ "$VPS_ROLE" == line ]]; then
   install_config "$src/conf.d/default-deny.conf" /etc/nginx/conf.d/default-deny.conf
   install_config "$src/snippets/eva-headers.conf" /etc/nginx/snippets/eva-headers.conf
-  for site in evacm AniGallery; do
-    for file in main.conf custom.eva.cm.conf custom.cco.moe.conf; do
-      install_config "$src/$site/$file" "/etc/nginx/templates/$site/$file"
-    done
-  done
   install_config "$src/$selected_site/main.conf" /etc/nginx/conf.d/main.conf
   for file in custom.eva.cm.conf custom.cco.moe.conf; do
     install_config "$src/$selected_site/$file" "/etc/nginx/snippets/$file"
   done
   done_msg "已写入 $selected_site 的 main.conf 和两个 custom 配置文件"
-  log '两个版本均在 /etc/nginx/templates/ 中'
 fi
 log 'Nginx 配置目录 /etc/nginx'

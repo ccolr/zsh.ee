@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 
 login_users() {
-  local min max
-  min="$(awk '$1=="UID_MIN" {print $2; exit}' /etc/login.defs)"
-  max="$(awk '$1=="UID_MAX" {print $2; exit}' /etc/login.defs)"
-  awk -F: -v min="${min:-1000}" -v max="${max:-60000}" '
-    $3 >= min && $3 <= max && $3 != 0 && $3 != 65534 &&
-    $7 !~ /\/(false|nologin|sync|halt|shutdown)$/ {print $1}
-  ' /etc/passwd
+  local min=1000 max=60000 key value rest user uid shell
+  while read -r key value rest; do
+    case "$key" in
+      UID_MIN) min="$value" ;;
+      UID_MAX) max="$value" ;;
+    esac
+  done < /etc/login.defs
+  while IFS=: read -r user _ uid _ _ _ shell; do
+    (( uid >= min && uid <= max && uid != 0 && uid != 65534 )) || continue
+    case "$shell" in */false|*/nologin|*/sync|*/halt|*/shutdown) continue ;; esac
+    echo "$user"
+  done < /etc/passwd
 }
 
 select_user() {
@@ -24,14 +29,15 @@ select_user() {
       ;;
     1) login_user="${users[0]}" ;;
     *)
-      PS3='  ? 选择普通用户编号  '
-      select name in "${users[@]}"; do
-        if [[ -n "$name" ]]; then
-          login_user="$name"
+      for name in "${!users[@]}"; do printf '  %d  %s\n' "$((name+1))" "${users[name]}"; done
+      while true; do
+        ask '选择普通用户编号' name || die '输入中断'
+        if [[ "$name" =~ ^[1-9][0-9]*$ ]] && (( name <= ${#users[@]} )); then
+          login_user="${users[name-1]}"
           break
         fi
+        warn '请输入有效的用户编号。'
       done
-      [[ -n "${login_user:-}" ]] || die '未选择普通用户'
       ;;
   esac
   log "普通用户  $login_user"

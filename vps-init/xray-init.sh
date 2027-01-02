@@ -2,10 +2,8 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
 require_role
 if command -v xray >/dev/null; then
   skip 'Xray 已安装'

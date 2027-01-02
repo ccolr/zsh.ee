@@ -25,7 +25,12 @@ die() {
 ask() {
   local question="$1" destination="$2"
   shift 2
-  read -r "$@" -p "  ${ui_ask}?${ui_end} $question  " "$destination"
+  local LC_ALL=C
+  while true; do
+    read -r "$@" -p "  ${ui_ask}?${ui_end} $question  " "$destination" || return 1
+    [[ "${!destination}" != *[![:print:]]* ]] && return 0
+    warn '请使用英文输入法输入。'
+  done
 }
 
 role_name() {
@@ -45,7 +50,8 @@ quiet_apt() {
 # 菜单、单项调度和完整流程共用文档中的顺序。Ghostty terminfo 在本地处理。
 MODULES=(
   'locale 系统语言与时区'
-  'ssh SSH 防护与 WireGuard'
+  'ssh SSH 防护'
+  'wireguard WireGuard'
   'ufw UFW 防火墙'
   'fail2ban Fail2ban'
   'tuning 系统调优（tcpfit 或手动配置）'
@@ -75,8 +81,7 @@ show_menu() {
 }
 
 show_module() {
-  local script="${0##*/}" name i number
-  name="${1:-${script%-init.sh}}"
+  local name="${1%-init.sh}" i number
   for i in "${!MODULES[@]}"; do
     [[ "${MODULES[i]%% *}" == "$name" ]] || continue
     printf -v number '%02d' "$((i+1))"

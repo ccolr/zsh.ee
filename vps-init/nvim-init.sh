@@ -2,17 +2,15 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
-require_x86_64
-apt_install ca-certificates curl git tar
+[[ ${VPS_INIT_FULL:-0} == 1 ]] || require_x86_64
+apt_install ca-certificates git
 
 if [[ -x /opt/nvim-linux-x86_64/bin/nvim ]]; then
   skip "Neovim 程序已安装"
 else
+  apt_install curl tar
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf -- "${tmp_dir}"' EXIT
   curl -fsSL \
@@ -27,12 +25,6 @@ install_config "${CONFIG_DIR}/nvim/lua/plugins/airline.lua" "${HOME}/.config/nvi
 install_config "${CONFIG_DIR}/nvim/lua/plugins/catppuccin.lua" "${HOME}/.config/nvim/lua/plugins/catppuccin.lua"
 install_config "${CONFIG_DIR}/nvim/lua/plugins/startify.lua" "${HOME}/.config/nvim/lua/plugins/startify.lua"
 append_managed_block "${CONFIG_DIR}/nvim/bashrc.sh" "${HOME}/.bashrc" nvim
-
-lazy_path="${XDG_DATA_HOME:-${HOME}/.local/share}/nvim/lazy/lazy.nvim"
-if [[ ! -d "$lazy_path/.git" ]]; then
-  git clone --filter=blob:none --branch=stable \
-    https://github.com/folke/lazy.nvim.git "${lazy_path}"
-fi
 
 log "正在同步 Neovim 插件…"
 PATH="/opt/nvim-linux-x86_64/bin:${PATH}" nvim --headless '+Lazy! sync' +qa

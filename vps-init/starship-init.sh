@@ -2,16 +2,12 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
-
-require_root
-show_module
-apt_install ca-certificates curl
+source "$SCRIPT_DIR/lib/module.sh"
 
 if command -v starship >/dev/null; then
   skip "Starship 程序已安装"
 else
+  apt_install ca-certificates curl
   curl -sS https://starship.rs/install.sh | sh
 fi
 

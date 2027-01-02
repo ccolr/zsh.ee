@@ -2,11 +2,8 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
 apt_install sudo
 
 install_config "${CONFIG_DIR}/env/term-program.sudoers" /etc/sudoers.d/term-program 0440

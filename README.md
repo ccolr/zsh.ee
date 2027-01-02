@@ -7,16 +7,16 @@
 在 VPS 上以 root 登录，直接通过绑定到 Vercel 的 `zsh.ee` 域名运行完整流程。启动后先选择线路机或落地机。
 
 ```bash
-curl -fsSL https://zsh.ee/vps-init.sh | sh -s -- 19
+curl -fsSL https://zsh.ee/vps-init.sh | sh -s -- 20
 ```
 
 如果以普通用户登录，使用 sudo 运行同一入口。
 
 ```bash
-curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 19
+curl -fsSL https://zsh.ee/vps-init.sh | sudo -H sh -s -- 20
 ```
 
-去掉 `-s -- 19` 可打开模块菜单。请准备普通用户的 SSH 公钥、WireGuard 对端公钥和 IP，并保留当前 SSH 会话。**再次执行会跳过已安装的软件包和程序，直接覆盖所选模块管理的配置。** 修改密码仍会询问。完整流程会重建 wg0 和 UFW 规则，并将 `/root/.config` 全部同步给所选普通用户，请先确认其中没有需要隔离的凭据。
+去掉 `-s -- 20` 可打开模块菜单。请准备普通用户的 SSH 公钥、WireGuard 对端公钥和 IP，并保留当前 SSH 会话。**再次执行会跳过已安装的软件包和程序，直接覆盖所选模块管理的配置。** 修改密码仍会询问。完整流程遇到已有 wg0.conf 时会显示含私钥的原文，供你选择保留、覆盖或追加 Peer。脚本会清空并重建 UFW 规则，并将 `/root/.config` 全部同步给所选普通用户，请先确认其中没有需要隔离的凭据。
 
 Vercel 构建时自动打包。入口脚本从同一域名自动下载发布包，核对 SHA256 后解压到临时目录，通过 `/dev/tty` 读取交互输入，退出时清理临时目录。无需手动上传文件到 VPS。原入口 `https://zsh.ee/vps-init/main-init.sh` 仍然可用。
 

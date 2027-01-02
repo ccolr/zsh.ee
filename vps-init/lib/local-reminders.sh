@@ -1,28 +1,14 @@
 #!/usr/bin/env bash
 
 show_local_reminders() {
-  local user='' port address alias_name=my-vps role='' mac_ip='' public_key
-  if [[ -s "$STATE_DIR/ssh-user" ]]; then
-    user="$(<"$STATE_DIR/ssh-user")"
-  fi
-  port="$(configured_port)" || port='<SSH端口>'
-  # 多个地址时不猜测 SSH 目的地址。
-  address="$(ip -o -4 addr show dev wg0 2>/dev/null | awk '{split($4,a,"/"); print a[1]}')" || address=''
-  if [[ "$address" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
-    alias_name="vps-${address//./-}"
-  else
-    address='<本机WG地址>'
-  fi
+  local user="$login_user" port="$ssh_port" address="$server_ip" mac_ip="${ssh_sources[0]}" public_key
+  local alias_name="vps-${server_ip//./-}"
 
   printf '\n'
   done_msg "$(role_name) · 本次操作已完成"
   heading '本地配置清单'
   log '请保留当前 SSH 连接，以下命令需手动执行。'
   if [[ "$VPS_ROLE" == line ]]; then
-    if [[ -s "$STATE_DIR/ufw" ]]; then
-      read -r role mac_ip < "$STATE_DIR/ufw" || role=''
-    fi
-    [[ "$role" == line ]] || mac_ip=''
     public_key="$(wg show wg0 public-key 2>/dev/null)" || public_key=''
     cat <<EOF
 

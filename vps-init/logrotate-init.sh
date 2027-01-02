@@ -2,10 +2,8 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
 apt_install logrotate
 install_config "$CONFIG_DIR/logrotate/proxy-core" /etc/logrotate.d/proxy-core
 install_config "$CONFIG_DIR/logrotate/nginx" /etc/logrotate.d/nginx

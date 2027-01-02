@@ -2,23 +2,19 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
-apt_install bat ca-certificates curl fd-find git tree tmux
+ensure_bat
+apt_install fd-find tree tmux
 
 if [[ ! /usr/local/bin/fd -ef "$(command -v fdfind)" ]]; then
   ln -sfn "$(command -v fdfind)" /usr/local/bin/fd
-fi
-if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]]; then
-  ln -sfn "$(command -v batcat)" /usr/local/bin/bat
 fi
 
 if [[ -x /usr/local/bin/fzf && -x /usr/local/bin/fzf-tmux && -x /usr/local/bin/fzf-preview.sh ]]; then
   skip "fzf 程序已安装"
 else
+  apt_install ca-certificates curl git
   if [[ -d "${HOME}/.fzf/.git" ]]; then
     git -C "${HOME}/.fzf" pull --ff-only
   else

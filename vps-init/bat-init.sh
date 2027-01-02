@@ -2,15 +2,10 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
-apt_install bat ca-certificates wget
-if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]]; then
-  ln -sfn "$(command -v batcat)" /usr/local/bin/bat
-fi
+[[ ${VPS_INIT_FULL:-0} == 1 ]] || ensure_bat
+apt_install ca-certificates wget
 
 bat_config_dir="$(bat --config-dir)"
 install -d -m 0755 "${bat_config_dir}/themes"

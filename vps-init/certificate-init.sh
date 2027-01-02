@@ -3,7 +3,7 @@ set -Eeuo pipefail
 set +x
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
 public_ip() {
   local family="$1" url ip
@@ -42,12 +42,9 @@ issue_certificate() (
   done_msg "证书已安装到 $ssl_dir/"
 )
 
-require_root
-show_module
 acme=/root/.acme.sh/acme.sh
 choose_domain
 apt_install ca-certificates cron curl python3
-systemctl enable --now cron
 if [[ ! -x "$acme" ]]; then
   ask 'acme.sh 注册邮箱 [o@cco.moe]' email
   email="${email:-o@cco.moe}"

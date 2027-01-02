@@ -2,14 +2,19 @@
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="${PROJECT_DIR}/configs"
-STATE_DIR=/var/lib/vps-init
 
 source "$PROJECT_DIR/lib/ui.sh"
 
 confirm() {
   local reply
-  ask "$1 [y/N]" reply || die '输入中断'
-  [[ "$reply" == [yY] || "$reply" == yes ]]
+  while true; do
+    ask "$1 [y/N]" reply || die '输入中断'
+    case "$reply" in
+      y|Y|yes|YES) return 0 ;;
+      n|N|'') return 1 ;;
+      *) warn '请输入 y、Y、yes、YES、n 或 N，直接回车默认为 n。' ;;
+    esac
+  done
 }
 
 choose_role() {
@@ -19,8 +24,8 @@ choose_role() {
   while true; do
     ask '选择机型' answer || die '需要交互终端'
     case "$answer" in
-      1|线路机) export VPS_ROLE=line; break ;;
-      2|落地机) export VPS_ROLE=exit; break ;;
+      1) export VPS_ROLE=line; break ;;
+      2) export VPS_ROLE=exit; break ;;
       *) warn '请输入 1 或 2。' ;;
     esac
   done
@@ -55,7 +60,9 @@ require_root() {
   fi
   export HOME=/root
   export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
+  unset VPS_INIT_FULL VPS_INIT_APT_UPDATED login_user ssh_sources peer_ip server_ip
   unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
+  require_apt
 }
 
 require_apt() {
@@ -76,7 +83,6 @@ package_installed() {
 
 apt_install() {
   local package missing=() installed=()
-  require_apt
   if [[ "$1" != -* ]]; then
     for package in "$@"; do
       if package_installed "$package"; then
@@ -108,49 +114,25 @@ install_config() {
   install -D -m "${mode}" "${source_file}" "${target_file}"
 }
 
-append_managed_block() (
-  local source_file="$1"
-  local target_file="$2"
-  local block_name="$3"
-  local start_marker="# >>> vps-init: ${block_name} >>>"
-  local end_marker="# <<< vps-init: ${block_name} <<<"
-
-  [[ -e "$target_file" ]] || touch "$target_file"
-  if grep -Fqx "$start_marker" "$target_file"; then
-    grep -Fqx "$end_marker" "$target_file" || die "$target_file 中存在未闭合的 $block_name 配置块"
+ensure_bat() {
+  apt_install bat
+  if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]]; then
+    ln -sfn "$(command -v batcat)" /usr/local/bin/bat
   fi
+}
 
-  # 原位替换旧段，缺少时追加。只在 .bashrc 段落两侧缺少空行时补齐。
-  local tmp
-  tmp="$(mktemp)"
-  trap 'rm -f -- "$tmp"' EXIT
-  awk -v start="$start_marker" -v stop="$end_marker" -v file="${target_file##*/}" '
-    FILENAME == ARGV[1] { body = body $0 ORS; next }
-    function write_block() {
-      if (file == ".bashrc" && prev ~ /[^[:space:]]/) print ""
-      print start
-      printf "%s", body
-      print stop
-      written = 1
-    }
-    $0 == start { inside = 1; next }
-    inside && $0 == stop {
-      inside = 0
-      if (!written) write_block()
-      after = 1
-      next
-    }
-    inside { next }
-    {
-      if (file == ".bashrc" && after && /[^[:space:]]/) print ""
-      print
-      prev = $0
-      after = 0
-    }
-    END {
-      if (inside) exit 1
-      if (!written) write_block()
-    }
-  ' "$source_file" "$target_file" > "$tmp" || die "无法更新 $target_file 中的 $block_name 配置"
-  cat "$tmp" > "$target_file"
-)
+append_managed_block() {
+  bash "$PROJECT_DIR/lib/shell-block.sh" "$2" "$3" "$(<"$1")"
+}
+
+read_ip() {
+  local value
+  while true; do
+    ask "$2（不含掩码）" value || die '输入中断'
+    if valid_ip "$value" "${3:-}"; then
+      printf -v "$1" '%s' "$value"
+      return
+    fi
+    warn 'IP 地址格式不正确，请重新输入。'
+  done
+}

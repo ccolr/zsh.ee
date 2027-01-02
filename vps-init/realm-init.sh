@@ -2,17 +2,14 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
+source "$SCRIPT_DIR/lib/module.sh"
 
-require_root
-show_module
-require_x86_64
-apt_install ca-certificates curl tar
+[[ ${VPS_INIT_FULL:-0} == 1 ]] || require_x86_64
 
 if [[ -x /usr/local/bin/realm ]]; then
   skip "Realm 二进制已安装"
 else
+  apt_install ca-certificates curl tar
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf -- "${tmp_dir}"' EXIT
   curl -fsSL \

@@ -15,8 +15,7 @@ drop_echo() {
 }
 
 prepare_ufw() {
-  local line_ip line_name answer source_ip ssh_comment='ssh.WireGuard'
-  local ssh_sources=("$peer_ip")
+  local line_ip line_name source_ip ssh_comment='ssh.WireGuard'
   if [[ "$VPS_ROLE" == exit ]]; then
     read_ip line_ip '线路机公网 IP'
     ask '线路机名称（用于规则备注）' line_name
@@ -26,29 +25,19 @@ prepare_ufw() {
 
   # 先收齐输入，避免重置后停在交互提示上。
   log "SSH — WireGuard  $peer_ip → $server_ip:$ssh_port"
-  while true; do
-    ask '继续添加 SSH — WireGuard 规则？[y/n]' answer || die '输入中断'
-    case "$answer" in
-      y|Y)
-        read_ip source_ip '下一条规则的来源 WG IPv4' 4
-        ssh_sources+=("$source_ip")
-        log "SSH — WireGuard  $source_ip → $server_ip:$ssh_port"
-        ;;
-      n|N) break ;;
-      *) warn '请输入 y/Y 继续添加，或输入 n/N 结束。' ;;
-    esac
+  while confirm '继续添加 SSH — WireGuard 规则？'; do
+    read_ip source_ip '下一条规则的来源 WG IPv4' 4
+    ssh_sources+=("$source_ip")
+    log "SSH — WireGuard  $source_ip → $server_ip:$ssh_port"
   done
 
   warn "即将清空 UFW 旧规则，按$(role_name)配置重建。"
   ufw --force reset
-  rm -f -- "$STATE_DIR/ufw"
   if [[ "$VPS_ROLE" == line ]]; then
-    trusted_ip="$peer_ip"
     ufw allow 80/tcp
     ufw allow 443/tcp
     ufw limit in 62820/udp comment 'WireGuard'
   else
-    trusted_ip="$line_ip"
     ufw allow in from "$line_ip" to any port 8443 proto tcp comment "https.$line_name"
     ufw limit in from "$line_ip" to any port 62820 proto udp comment "WireGuard.$line_name"
   fi
@@ -59,14 +48,4 @@ prepare_ufw() {
   drop_echo /etc/ufw/before.rules '-A ufw-before-input -p icmp --icmp-type echo-request -j DROP'
   drop_echo /etc/ufw/before6.rules '-A ufw6-before-input -p icmpv6 --icmpv6-type echo-reply -j DROP'
   drop_echo /etc/ufw/before6.rules '-A ufw6-before-input -p icmpv6 --icmpv6-type echo-request -j DROP'
-}
-
-enable_ufw() {
-  log "正在启用 UFW…"
-  ufw --force enable
-  ufw reload
-  ufw status verbose
-  install -d -m 0700 "$STATE_DIR"
-  printf '%s %s\n' "$VPS_ROLE" "$trusted_ip" > "$STATE_DIR/ufw"
-  done_msg "UFW 已启用  ·  Fail2ban 白名单 $trusted_ip"
 }
