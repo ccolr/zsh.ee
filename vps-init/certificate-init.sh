@@ -2,8 +2,7 @@
 set -Eeuo pipefail
 set +x
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/module.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/module.sh" certificate
 
 public_ip() {
   local family="$1" url ip
@@ -43,7 +42,6 @@ issue_certificate() (
 )
 
 acme=/root/.acme.sh/acme.sh
-choose_domain
 apt_install ca-certificates cron curl python3
 if [[ ! -x "$acme" ]]; then
   ask 'acme.sh 注册邮箱 [o@cco.moe]' email
@@ -56,9 +54,9 @@ grep -Eqs "^AUTO_UPGRADE=['\"]?1['\"]?$" "$HOME/.acme.sh/account.conf" || "$acme
 log "Cloudflare · 请先放行以下出口地址并准备好 DNS 记录。"
 log "公网 IPv4  $(public_ip 4)"
 log "公网 IPv6  $(public_ip 6)"
-issue_certificate
-while confirm '是否为其他域名申请证书？'; do
+while true; do
   choose_domain
   issue_certificate
+  confirm '是否为其他域名申请证书？' || break
 done
 "$acme" --list

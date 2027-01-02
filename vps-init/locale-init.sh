@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/module.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/module.sh" locale
 
 apt_install locales tzdata
 if ! locale -a | grep -ix 'en_US.utf8' >/dev/null; then

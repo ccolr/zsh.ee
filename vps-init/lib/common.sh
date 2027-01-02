@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-CONFIG_DIR="${PROJECT_DIR}/configs"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG_DIR="${SCRIPT_DIR}/configs"
 
-source "$PROJECT_DIR/lib/ui.sh"
+source "$SCRIPT_DIR/lib/ui.sh"
 
 confirm() {
   local reply
@@ -60,7 +60,7 @@ require_root() {
   fi
   export HOME=/root
   export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
-  unset VPS_INIT_FULL VPS_INIT_APT_UPDATED login_user ssh_sources peer_ip server_ip
+  unset VPS_INIT_FULL VPS_INIT_APT_UPDATED login_user ssh_port ssh_sources peer_ip server_ip
   unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
   require_apt
 }
@@ -81,10 +81,20 @@ package_installed() {
   [[ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" == installed ]]
 }
 
+apt_update() {
+  log "正在更新 APT 软件包索引…"
+  apt-get -qq update
+  VPS_INIT_APT_UPDATED=1
+}
+
+# 同一次执行中，每个包只检查一次。
+declare -A checked_packages=()
 apt_install() {
   local package missing=() installed=()
   if [[ "$1" != -* ]]; then
     for package in "$@"; do
+      [[ -z "${checked_packages[$package]:-}" ]] || continue
+      checked_packages[$package]=1
       if package_installed "$package"; then
         installed+=("$package")
       else
@@ -98,12 +108,8 @@ apt_install() {
     log "正在安装  ${missing[*]}"
     set -- "${missing[@]}"
   fi
-  if [[ "${VPS_INIT_APT_UPDATED:-0}" != "1" ]]; then
-    log "正在更新 APT 软件包索引…"
-    quiet_apt update
-    VPS_INIT_APT_UPDATED=1
-  fi
-  DEBIAN_FRONTEND=noninteractive quiet_apt install -y "$@"
+  [[ ${VPS_INIT_APT_UPDATED:-0} == 1 ]] || apt_update
+  DEBIAN_FRONTEND=noninteractive apt-get -qq install -y "$@"
 }
 
 install_config() {
@@ -114,25 +120,22 @@ install_config() {
   install -D -m "${mode}" "${source_file}" "${target_file}"
 }
 
-ensure_bat() {
-  apt_install bat
-  if [[ ! /usr/local/bin/bat -ef "$(command -v batcat)" ]]; then
-    ln -sfn "$(command -v batcat)" /usr/local/bin/bat
-  fi
-}
-
 append_managed_block() {
-  bash "$PROJECT_DIR/lib/shell-block.sh" "$2" "$3" "$(<"$1")"
+  bash "$SCRIPT_DIR/lib/shell-block.sh" "$2" "$3" "$(<"$1")"
 }
 
 read_ip() {
-  local value
+  local dest="$1" prompt="$2" family="$3" value
+  shift 3
   while true; do
-    ask "$2（不含掩码）" value || die '输入中断'
-    if valid_ip "$value" "${3:-}"; then
-      printf -v "$1" '%s' "$value"
+    ask "$prompt（不含掩码）" value || die '输入中断'
+    if ! valid_ip "$value" "$family"; then
+      warn 'IP 地址格式不正确，请重新输入。'
+    elif [[ " $* " == *" $value "* ]]; then
+      warn '该 WG 地址已使用，请重新输入。'
+    else
+      printf -v "$dest" '%s' "$value"
       return
     fi
-    warn 'IP 地址格式不正确，请重新输入。'
   done
 }

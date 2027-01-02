@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/module.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/module.sh" sync-user
 source "$SCRIPT_DIR/lib/users.sh"
 
 [[ -d "$HOME/.config" ]] || die '缺少 /root/.config'
@@ -13,10 +12,9 @@ tar -C "$HOME" -cf - .config | as_user tar --no-same-owner -C "$user_home" -xf -
 
 sync_block() {
   local file="$1" name="$2" body
-  [[ -f "$HOME/$file" ]] || return 0
-  body="$(sed -n "/^# >>> vps-init: $name >>>$/,/^# <<< vps-init: $name <<<$/p" "$HOME/$file" | sed '1d;$d')"
+  body="$(bash "$SCRIPT_DIR/lib/shell-block.sh" "$HOME/$file" "$name")"
   [[ -n "$body" ]] || return 0
-  as_user bash -s -- "$user_home/$file" "$name" "$body" < "$PROJECT_DIR/lib/shell-block.sh"
+  as_user bash -s -- "$user_home/$file" "$name" "$body" < "$SCRIPT_DIR/lib/shell-block.sh"
 }
 
 for block in nvim fzf bat-theme starship; do

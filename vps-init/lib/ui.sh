@@ -37,16 +37,6 @@ role_name() {
   if [[ "$VPS_ROLE" == line ]]; then printf '线路机'; else printf '落地机'; fi
 }
 
-# APT 的错误和警告照常显示，失败时再输出标准输出中的细节。
-quiet_apt() {
-  local details status
-  details="$(apt-get "$@")" || {
-    status=$?
-    printf '%s\n' "$details" >&2
-    return "$status"
-  }
-}
-
 # 菜单、单项调度和完整流程共用文档中的顺序。Ghostty terminfo 在本地处理。
 MODULES=(
   'locale 系统语言与时区'
@@ -81,7 +71,7 @@ show_menu() {
 }
 
 show_module() {
-  local name="${1%-init.sh}" i number
+  local name="$1" i number
   for i in "${!MODULES[@]}"; do
     [[ "${MODULES[i]%% *}" == "$name" ]] || continue
     printf -v number '%02d' "$((i+1))"

@@ -2,12 +2,10 @@
 set -Eeuo pipefail
 set +x
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/module.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/module.sh" wireguard
 source "$SCRIPT_DIR/lib/wireguard.sh"
 
 require_role
-apt_install wireguard python3
 config=/etc/wireguard/wg0.conf
 mode=2
 if [[ -f "$config" ]]; then
@@ -24,24 +22,29 @@ if [[ -f "$config" ]]; then
 fi
 
 if [[ "$mode" == 1 ]]; then
-  systemctl enable --now wg-quick@wg0
   skip "保留 $config"
 else
+  apt_install wireguard python3
+  used_keys=()
+  used_ips=()
+  peers=''
   if [[ "$mode" == 2 ]]; then
     install -d -m 0700 /etc/wireguard
     peer_name=Mac
     if [[ "$VPS_ROLE" == exit ]]; then peer_name=线路机; fi
     read_ip peer_ip "$peer_name 的 WG IPv4" 4
-    read_ip server_ip '本机 WG IPv4' 4
-    [[ "$peer_ip" != "$server_ip" ]] || die '本机与对端不能使用相同的 WG IP'
-    write_wg_config
+    read_ip server_ip '本机 WG IPv4' 4 "$peer_ip"
+    used_ips+=("$server_ip")
+    prepare_wg_keys
+    read_peer "$peer_name" "$peer_ip"
   else
-    append_peer
+    load_wg_peers
+    read_peer 对端 ''
   fi
   while confirm '继续追加 WireGuard Peer？'; do
-    append_peer
+    read_peer 对端 ''
   done
-  chmod 600 "$config"
+  write_wg_config
   systemctl enable wg-quick@wg0
   systemctl restart wg-quick@wg0
   done_msg 'WireGuard 已重启'

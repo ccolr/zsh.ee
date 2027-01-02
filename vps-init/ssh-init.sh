@@ -2,12 +2,10 @@
 set -Eeuo pipefail
 set +x
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/module.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/module.sh" ssh
 source "$SCRIPT_DIR/lib/users.sh"
 source "$SCRIPT_DIR/lib/ssh.sh"
 
-require_role
 command -v sshd >/dev/null || die '请先安装并启动 openssh-server'
 apt_install sudo adduser iproute2 openssh-client
 configure_user

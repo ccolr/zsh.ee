@@ -17,7 +17,7 @@ drop_echo() {
 prepare_ufw() {
   local line_ip line_name source_ip ssh_comment='ssh.WireGuard'
   if [[ "$VPS_ROLE" == exit ]]; then
-    read_ip line_ip '线路机公网 IP'
+    read_ip line_ip '线路机公网 IP' ''
     ask '线路机名称（用于规则备注）' line_name
     [[ -n "$line_name" && "$line_name" != *"'"* ]] || die '线路机名称无效'
     ssh_comment+=".$line_name"
@@ -26,7 +26,7 @@ prepare_ufw() {
   # 先收齐输入，避免重置后停在交互提示上。
   log "SSH — WireGuard  $peer_ip → $server_ip:$ssh_port"
   while confirm '继续添加 SSH — WireGuard 规则？'; do
-    read_ip source_ip '下一条规则的来源 WG IPv4' 4
+    read_ip source_ip '下一条规则的来源 WG IPv4' 4 "$server_ip" "${ssh_sources[@]}"
     ssh_sources+=("$source_ip")
     log "SSH — WireGuard  $source_ip → $server_ip:$ssh_port"
   done

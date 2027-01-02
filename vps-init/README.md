@@ -21,7 +21,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 
 菜单选项只接受数字。确认时输入 `y`、`Y`、`yes` 或 `YES` 表示同意，输入 `n`、`N` 或直接回车表示否，其他输入会重新询问。
 
-先选 `1` 线路机或 `2` 落地机。菜单按《VPS初始化流程》排序，跳过在本地完成的 Ghostty terminfo，剩余步骤从 1 连续编号。单独执行时将命令末尾的 `20` 换成对应编号。
+完整初始化先选 `1` 线路机或 `2` 落地机。打开菜单时先选模块，单项只有 3、4、13、14、15 询问机型。菜单按《VPS初始化流程》排序，跳过在本地完成的 Ghostty terminfo，剩余步骤从 1 连续编号。单独执行时将命令末尾的 `20` 换成对应编号。
 
 | 编号 | 模块 | 自动执行的操作 |
 | --- | --- | --- |
@@ -53,10 +53,10 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 - SSH 仅保留 `/etc/ssh/sshd_config.d/00-default.conf`，直接删除同目录其他普通文件和符号链接。已有端口符合 49152–65535 且不含 1、4、7 时复用，否则生成新端口。主配置中由模板接管的单值指令会被注释，所有 `AcceptEnv` 行保持原样。脚本不添加 Include，不改写指令别名。
 - SSH 配置写入后运行 `sshd -t`，通过后启用并重启 SSH。检查失败会停止，已写入的内容不会自动恢复。请保留当前连接，特别是已有防火墙限制 SSH 端口时。
 - 普通用户只有一个时直接复用，有多个时选择一个，没有时提示创建，用户名默认 `otmno`。新用户由 `adduser` 提示设置密码。已有普通用户和 root 由你决定是否改密。请在本地准备 SSH 和 WireGuard 公钥。
-- 已有 `/etc/wireguard/wg0.conf` 时会原样显示，**包含私钥，请勿分享终端输出**。选 `1` 保留原文件，选 `2` 复用服务端私钥并覆盖配置，选 `3` 在原文件末尾追加 Peer。追加时客户端的 Endpoint 可留空。写入后重启 wg0，可能中断当前连接。
-- UFW 只配置防火墙。输入完毕后清空旧规则，按机型重建并启用。单独执行时手动输入本机及首个来源的 WG IPv4。完整流程可复用本次新建或覆盖 WireGuard 时输入的地址。SSH 规则按输入顺序放在最后。
-- Fail2ban 在 UFW 之后执行。两种机型的 `ignoreip` 都保留本地回环地址，并加入每条 SSH 规则的来源 WG IPv4。单独运行时从 `ufw show added` 读取当前 wg0 上的 SSH 限速规则。没有匹配项时先运行 UFW。
-- 模块间仅在本次完整流程中传递用户名和地址。入口退出时删除旧版在 `/var/lib/vps-init/` 下保存的 `ssh-user` 和 `ufw` 文件。
+- 已有 `/etc/wireguard/wg0.conf` 时会原样显示，**包含私钥，请勿分享终端输出**。选 `1` 直接跳过，保留文件和服务状态，选 `2` 复用服务端私钥并覆盖配置，选 `3` 在原文件末尾追加 Peer。追加时客户端的 Endpoint 可留空。所有 Peer 输入完毕后才写入配置，公钥或 WG IPv4 重复时重新输入。写入后重启 wg0，可能中断当前连接。
+- UFW 只配置防火墙。来源 WG IPv4 不能重复或与本机相同。输入完毕后清空旧规则，按机型重建并启用。单独执行时手动输入本机及首个来源的 WG IPv4。完整流程可复用本次新建或覆盖 WireGuard 时输入的地址。SSH 规则按输入顺序放在最后。
+- Fail2ban 在 UFW 之后执行。两种机型的 `ignoreip` 都保留本地回环地址，并加入每条 SSH 规则的来源 WG IPv4。单独运行时从 `ufw show added` 只读取 wg0 上目标端口为当前 SSH 端口、备注为 `ssh.WireGuard` 或 `ssh.WireGuard.<名称>` 的 TCP 限速规则，来源地址去重。没有匹配项时先运行 UFW。
+- 完整流程只在内存中传递用户名、SSH 端口和 WG 地址，不读写状态文件。
 
 | 机型 | UFW 规则顺序 |
 | --- | --- |
@@ -65,7 +65,7 @@ Vercel 构建时自动打包，脚本从 `zsh.ee` 自动下载并校验本次发
 
 ## 系统调优
 
-单独运行模块 5 或执行完整流程时，都需要选择调优方式。两种方式都会写入并应用 `/etc/sysctl.d/99-ip-forward.conf`。
+单独运行模块 6 或执行完整流程时，都需要选择调优方式。两种方式都会写入并应用 `/etc/sysctl.d/99-ip-forward.conf`。
 
 1. **tcpfit 自动调优**。下载并运行 tcpfit，由你在终端里选择脚本内的选项。若之前用过手动方案，启动 tcpfit 前会将 `99-opt.conf` 改名为 `99-opt.conf.bak`。需要恢复时请手动改回原文件名。
 2. **手动调优**。按流程文档将 BBR、TCP Fast Open 和 TCP 缓冲区参数写入 `/etc/sysctl.d/99-opt.conf`，并用 `sysctl -p` 立即应用。此选项不下载或运行 tcpfit，也不会删除 tcpfit 之前生成的文件。
@@ -76,10 +76,10 @@ sing-box、Xray 和 Nginx 的安装后状态由官方安装脚本或软件包决
 
 - sing-box 使用 `/etc/sing-box/config.json`，Xray 使用 `/usr/local/etc/xray/config.json`。请手动补全占位符。落地机 Xray 原文中 `routing.rules` 的 `user` 数组首项缺一个双引号，模板第 145 行按原文保留，需要在启动前修正。
 - Nginx 仅配置 Debian 12 和 13 的 nginx.org 官方稳定源。首次安装前显示 `apt-cache policy nginx`，确认后才安装。选择否会跳过当前模块。两种机型都安装 `nginx.conf` 和 `stream-conf.d/443-sni.conf`。线路机监听 443，落地机仅将两条外部监听改为 8443。落地机跳过网站配置。
-- 线路机每次运行 Nginx 模块时都需选择 `1` evacm 或 `2` AniGallery，无默认选项。脚本将所选版本写入 `/etc/nginx/conf.d/main.conf` 和 `/etc/nginx/snippets/` 下的 `custom.eva.cm.conf`、`custom.cco.moe.conf`。脚本删除 `/etc/nginx/conf.d/default.conf`，只写入所选网站的文件。启动前请手动补全占位符，确保 snippets 文件名与模板中的引用一致。
-- acme.sh 首次安装会询问邮箱。输入域名后，看到出口地址时请在 Cloudflare 放行并准备 DNS，随后输入 CF_Token 和 CF_Zone_ID。令牌隐藏输入，acme.sh 会为续期保存凭据。每次都会重新申请，成功后直接覆盖 `/etc/nginx/ssl/<域名>/` 下的 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
+- 线路机确认 Nginx 已安装后，再选择 `1` evacm 或 `2` AniGallery，无默认选项。脚本将所选版本写入 `/etc/nginx/conf.d/main.conf` 和 `/etc/nginx/snippets/` 下的 `custom.eva.cm.conf`、`custom.cco.moe.conf`。脚本删除 `/etc/nginx/conf.d/default.conf`，只写入所选网站的文件。启动前请手动补全占位符，确保 snippets 文件名与模板中的引用一致。
+- acme.sh 首次安装会询问邮箱。脚本先显示公网 IPv4 和 IPv6，方便在 Cloudflare 放行并准备 DNS。随后输入域名、CF_Token 和 CF_Zone_ID。令牌隐藏输入，acme.sh 会为续期保存凭据。每次都会重新申请，成功后直接覆盖 `/etc/nginx/ssl/<域名>/` 下的 cert.pem、key.pem、fullchain.pem。启动前请检查服务账户的证书读取权限。
 - logrotate 按文档使用 `rotate 0`，强制测试会清空代理日志。网络模块只执行软件包安装，软件包自身的安装脚本仍可能改变系统的 DNS 设置。
 
 ## 终端配置同步
 
-完整流程最后以普通用户身份解包 `/root/.config`，由普通用户写入同名文件，保留目标目录内其他文件及所属组。请留意 root 的整个配置目录都会复制，包括可能存在的凭据。仅向普通用户的 `.bashrc` 同步 nvim、starship、bat 和 fzf 的管理块，并同步 `.profile` 的 fzf 配置。已有配置块原位替换，缺少时追加。其他内容保留，重新登录后生效。
+完整流程最后以普通用户身份解包 `/root/.config`，由普通用户写入同名文件，保留目标目录内其他文件及所属组。请留意 root 的整个配置目录都会复制，包括可能存在的凭据。仅向普通用户的 `.bashrc` 同步 nvim、starship、bat 和 fzf 的管理块，并同步 `.profile` 的 fzf 配置。已有配置块原位替换，缺少时追加。标记不成对、重复、倒序或嵌套时停止处理并提示文件和配置块名称。其他内容保留，重新登录后生效。

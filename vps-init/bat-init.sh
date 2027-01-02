@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/module.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/module.sh" bat
 
-[[ ${VPS_INIT_FULL:-0} == 1 ]] || ensure_bat
+[[ ${VPS_INIT_FULL:-0} == 1 ]] || source "$SCRIPT_DIR/lib/bat.sh"
 apt_install ca-certificates wget
 
 bat_config_dir="$(bat --config-dir)"
